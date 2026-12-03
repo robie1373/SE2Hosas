@@ -18,9 +18,8 @@ public struct ShipState
     public float AngularLimit;        // rad/s, the game's turn-rate cap
     public Quaternion CockpitToGrid;  // rotates cockpit-local vectors into grid space
     public Vector3 GameMovement;      // the game's own keyboard input (grid-local, -1..1)
-    public Vector3 GameTurnRate;      // the game's own mouse/keyboard target turn rate (grid-local rad/s)
+    public Vector3 GameTurnRate;      // the game's own target turn rate (grid-local rad/s): mouse pitch/yaw + roll keys in Angular gyro mode
     public Vector3 ThrustOverride;    // N, grid-local: thrust overrides set on thrusters in the K menu (added on top, like vanilla)
-    public Vector3 MouseTurn;         // -1..1 per grid axis: mouse steering as a fraction of full stick
 }
 
 /// <summary>Translation assist phases. In gravity Z steps Full → AltitudeHold → Off; in space Full ↔ Off.</summary>
@@ -80,10 +79,13 @@ public static class FlightModel
 
         float vMax = s.SpeedLimit * t.SpeedLimitScale;
 
-        // The game's own keyboard/mouse input, blended in as stick-equivalent commands.
-        Vector3 gameTurnCmd = s.AngularLimit > 0 ? s.GameTurnRate / s.AngularLimit : Vector3.Zero;
+        // The game's own keyboard input, blended in as stick-equivalent commands. The mouse never
+        // steers while the plugin flies (it looks around instead), so of the game's turn rate only
+        // roll (the roll keys) is kept; pitch and yaw there come from the mouse.
+        Vector3 gameTurnCockpit = s.AngularLimit > 0 ? qi * (s.GameTurnRate / s.AngularLimit) : Vector3.Zero;
+        Vector3 gameTurnCmd = q * new Vector3(0, 0, gameTurnCockpit.Z);
         Vector3 move = Clamp1(q * moveCockpit + s.GameMovement);
-        Vector3 turn = Clamp1(q * turnCockpit + gameTurnCmd + s.MouseTurn);
+        Vector3 turn = Clamp1(q * turnCockpit + gameTurnCmd);
 
         float gLen = s.Gravity.Length();
         if (translation == TranslationAssist.AltitudeHold && gLen > 0.05f)
@@ -117,9 +119,7 @@ public static class FlightModel
         }
         o.Force += s.ThrustOverride;
 
-        // Mouse steering is a chase (turn toward the indicator, slowing as it lines up), so it always
-        // uses the assisted law; raw torque from the mouse would overshoot the indicator every time.
-        if (!rotationAssist && s.MouseTurn == Vector3.Zero)
+        if (!rotationAssist)
         {
             // Newtonian rotation: torque straight from the stick.
             o.AngularImpulse = Mul(turn, torqueCap) * Dt;

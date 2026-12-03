@@ -1,3 +1,4 @@
+using Keen.Game2.Client.GameSystems.CameraSystems;
 using Keen.Game2.Client.GameSystems.PlayerControl.PlayerInput.InputHandlers;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.Movement;
 using Keen.Game2.Simulation.WorldObjects.Shared.Movement;
@@ -37,13 +38,22 @@ internal static class Hooks
             f.Prefix(typeof(GridGyroscopesComponent), "ApplyAngularImpulseTarget", typeof(ShipControl), nameof(ShipControl.GyroApplyPrefix));
         }, Seat);
 
-        Camera = Feature.Define("3rd-person camera follows the ship (free-cam toggle)", f =>
+        Camera = Feature.Define("Mouse looks around while the plugin flies", f =>
         {
             f.Postfix(typeof(CockpitInputHandlerComponent), "ComputeReticlePositioning", typeof(ShipControl), nameof(ShipControl.ReticlePostfix));
         }, Seat, Flight);
+
+        CameraMode = Feature.Define("Controller button toggles 1st/3rd person (the game's V)", f =>
+        {
+            CameraToggle.ToggleMethod = f.NeedMethod(typeof(CameraSystemComponent), "ToggleCameraView");
+            f.Postfix(typeof(CameraSystemComponent), "Init", typeof(CameraToggle), nameof(CameraToggle.Captured));
+            f.Postfix(typeof(CameraSystemComponent), "GetNewCamera", typeof(CameraToggle), nameof(CameraToggle.Captured));
+        });
     }
 
     public static Feature Camera = null!;
+
+    public static Feature CameraMode = null!;
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>
     public static void Tick()

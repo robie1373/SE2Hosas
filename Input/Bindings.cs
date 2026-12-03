@@ -14,15 +14,15 @@ public static class AxisAction
 public static class ButtonAction
 {
     /// <summary>ToggleCA (computer assist) presses the game's own dampener toggle (rotation assist follows it); ToggleRotationAssist flips rotational dampening alone.</summary>
-    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", ToggleFreeCam = "ToggleFreeCam", TeleportToPlanet = "TeleportToPlanet";
-    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, ToggleFreeCam, TeleportToPlanet };
+    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", CenterView = "CenterView", ToggleCameraMode = "ToggleCameraMode", TeleportToPlanet = "TeleportToPlanet";
+    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, CenterView, ToggleCameraMode, TeleportToPlanet };
 }
 
 public sealed class Binding
 {
     /// <summary>An <see cref="AxisAction"/> or <see cref="ButtonAction"/> name.</summary>
     public string Action { get; set; } = "";
-    /// <summary>Device product name (exact or substring, case-insensitive), "XInput" for any Xbox pad, or "Keyboard".</summary>
+    /// <summary>Device product name (exact or substring, case-insensitive), a USB id "VID_3344&amp;PID_83EB" (exact; most robust), "XInput" for any Xbox pad, or "Keyboard".</summary>
     public string Device { get; set; } = "";
     /// <summary>Which of several same-named devices (two identical sticks = 0 and 1). Ignored when DeviceGuid matches.</summary>
     public int DeviceIndex { get; set; }
@@ -98,7 +98,7 @@ public sealed class BindingsFile
                         X(AxisAction.Right, "LB", scale: -1f, expo: 0f),
                         X(ButtonAction.ToggleCA, "Back"),
                         X(ButtonAction.ThrottleZero, "LS"),
-                        X(ButtonAction.ToggleFreeCam, "RS"),
+                        X(ButtonAction.CenterView, "RS"),
                     },
                 },
                 new BindingSet
@@ -109,7 +109,7 @@ public sealed class BindingsFile
                         P(AxisAction.Forward, "Y", invert: true), P(AxisAction.Yaw, "X"), P(AxisAction.Pitch, "RY"), P(AxisAction.Roll, "RX"),
                         PB(AxisAction.Up, "Button8"), PB(AxisAction.Up, "Button7", -1f),
                         PB(AxisAction.Right, "Button6"), PB(AxisAction.Right, "Button5", -1f),
-                        PB(ButtonAction.ToggleCA, "Button9"), PB(ButtonAction.ThrottleZero, "Button11"), PB(ButtonAction.ToggleFreeCam, "Button12"),
+                        PB(ButtonAction.ToggleCA, "Button9"), PB(ButtonAction.ThrottleZero, "Button11"), PB(ButtonAction.CenterView, "Button12"),
                     },
                 },
                 new BindingSet { Name = "HOSAS A" },
@@ -120,7 +120,7 @@ public sealed class BindingsFile
                     Bindings =
                     {
                         new Binding { Action = ButtonAction.ToggleCA, Device = "Keyboard", Input = "Numpad0", Deadzone = 0 },
-                        new Binding { Action = ButtonAction.ToggleFreeCam, Device = "Keyboard", Input = "Numpad5", Deadzone = 0 },
+                        new Binding { Action = ButtonAction.CenterView, Device = "Keyboard", Input = "Numpad5", Deadzone = 0 },
                         new Binding { Action = ButtonAction.TeleportToPlanet, Device = "Keyboard", Input = "Numpad9", Deadzone = 0 },
                         new Binding { Action = ButtonAction.ToggleRotationAssist, Device = "Keyboard", Input = "Shift+Z", Deadzone = 0 },
                     },
@@ -163,6 +163,8 @@ public sealed class BindingsFile
             return snap.Devices.Where(d => d.Kind == "XInput").Skip(b.DeviceIndex).FirstOrDefault();
         if (b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase))
             return snap.Devices.FirstOrDefault(d => d.Kind == "Keyboard");
+        if (b.Device.StartsWith("VID_", StringComparison.OrdinalIgnoreCase))
+            return snap.Devices.Where(d => d.UsbId.Equals(b.Device, StringComparison.OrdinalIgnoreCase)).Skip(b.DeviceIndex).FirstOrDefault();
         var exact = snap.Devices.Where(d => d.Name.Equals(b.Device, StringComparison.OrdinalIgnoreCase)).ToList();
         if (exact.Count == 0)
             exact = snap.Devices.Where(d => d.Name.Contains(b.Device, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -201,6 +203,19 @@ public sealed class BindingsFile
         }
         for (int i = 0; i < acc.Length; i++) acc[i] = Math.Clamp(acc[i], -1f, 1f);
         return new Commands(acc[0], acc[1], acc[2], acc[3], acc[4], acc[5]);
+    }
+
+    /// <summary>True if a controller that an enabled binding uses is connected (keyboard bindings don't count).</summary>
+    public bool AnyControllerConnected(InputSnapshot snap)
+    {
+        foreach (var set in Sets)
+        {
+            if (!set.Enabled) continue;
+            foreach (var b in set.Bindings)
+                if (b.Device != null && !b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && FindDevice(snap, b) != null)
+                    return true;
+        }
+        return false;
     }
 
     /// <summary>True if any binding for this button action is held.</summary>

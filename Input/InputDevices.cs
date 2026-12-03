@@ -13,6 +13,8 @@ public sealed class DeviceSnapshot
     public required string Kind { get; init; }        // XInput, DirectInput, Keyboard
     public required string Name { get; init; }        // product name ("Controller (Xbox)", "VKB-Sim Gladiator NXT")
     public int SameNameIndex { get; init; }           // 0 for the first device with this name, 1 for the second... (HOSAS = two identical sticks)
+    /// <summary>USB vendor/product id from the device firmware, "VID_3344&amp;PID_83EB" (DirectInput only, else ""). Survives renames and port changes.</summary>
+    public string UsbId { get; init; } = "";
     public required string[] AxisNames { get; init; }
     public required float[] Axes { get; init; }
     public required string[] ButtonNames { get; init; }
@@ -73,6 +75,7 @@ public static class InputDevices
         public required Joystick Joy;
         public required string Name;
         public required Guid Guid;
+        public required string UsbId;
         public required string[] AxisNames;
         public required int ButtonCount;
         public required int PovCount;
@@ -228,18 +231,27 @@ public static class InputDevices
                 var caps = joy.Capabilities;
                 var dev = new DiDevice
                 {
-                    Joy = joy, Name = name, Guid = inst.InstanceGuid,
+                    Joy = joy, Name = name, Guid = inst.InstanceGuid, UsbId = UsbIdOf(inst.ProductGuid),
                     AxisNames = AllDiAxes.Where(axes.Contains).ToArray(),
                     ButtonCount = Math.Min(caps.ButtonCount, 128), PovCount = Math.Min(caps.PovCount, 4),
                 };
                 devices.Add(dev);
-                Note($"DirectInput device: '{name}' type={inst.Type} axes=[{string.Join(",", dev.AxisNames)}] buttons={dev.ButtonCount} hats={dev.PovCount} guid={inst.InstanceGuid}");
+                Note($"DirectInput device: '{name}' {dev.UsbId} type={inst.Type} axes=[{string.Join(",", dev.AxisNames)}] buttons={dev.ButtonCount} hats={dev.PovCount} guid={inst.InstanceGuid}");
             }
             catch (Exception ex)
             {
                 Note($"DirectInput: can't open '{name}': {ex.Message}");
             }
         }
+    }
+
+    /// <summary>DirectInput's product GUID for a USB/HID device is {PPPPVVVV-0000-0000-0000-504944564944}: PID high word, VID low word.</summary>
+    private static string UsbIdOf(Guid productGuid)
+    {
+        var b = productGuid.ToByteArray();
+        if (!(b[10] == 'P' && b[11] == 'I' && b[12] == 'D' && b[13] == 'V' && b[14] == 'I' && b[15] == 'D')) return "";
+        uint data1 = BitConverter.ToUInt32(b, 0);
+        return $"VID_{data1 & 0xFFFF:X4}&PID_{data1 >> 16:X4}";
     }
 
     private static bool IsXInputPad(string name) =>
@@ -290,7 +302,7 @@ public static class InputDevices
 
         return new DeviceSnapshot
         {
-            Id = $"di:{d.Guid}", Kind = "DirectInput", Name = d.Name, SameNameIndex = sameNameIndex,
+            Id = $"di:{d.Guid}", Kind = "DirectInput", Name = d.Name, SameNameIndex = sameNameIndex, UsbId = d.UsbId,
             AxisNames = d.AxisNames, Axes = axes, ButtonNames = names, Buttons = pressed,
         };
     }

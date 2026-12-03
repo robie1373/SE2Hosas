@@ -13,6 +13,8 @@ public sealed class Tuning
 {
     [Description("Master switch. Off = vanilla flight.")]
     public bool Enabled { get; set; } = true;
+    [Description("Fly with the plugin only while a controller that your bindings use is connected. With none connected (keyboard and mouse play), flight is vanilla.")]
+    public bool RequireController { get; set; } = true;
 
     [Description("Forward stick moves a throttle that stays where you leave it, instead of springing back.")]
     public bool IncrementalThrottle { get; set; } = false;
@@ -59,10 +61,6 @@ public sealed class Tuning
     [Description("Dev aid (TeleportToPlanet, Numpad 9): height in metres above the nearest planet's highest hills to drop the ship, straight 'above' where it is now.")]
     public float TeleportAltitude { get; set; } = 2000f;
 
-    [Description("Mouse steering (target-gyro cockpits): how far, in degrees, the aim indicator can move away from the ship's nose. The ship turns toward it and slows as it catches up.")]
-    public float MouseMaxAngle { get; set; } = 30f;
-    [Description("Mouse steering: indicator offset, in degrees, that asks for the ship's full turn rate. Smaller = snappier, larger = finer control.")]
-    public float MouseFullTurnAngle { get; set; } = 25f;
 
     // --- used only if the game doesn't provide its limits
     [Description("Speed limit used when the game reports none (m/s).")]

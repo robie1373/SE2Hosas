@@ -136,8 +136,6 @@ public static class Controls
         _ => "OFF",
     };
 
-    /// <summary>False = 3rd-person camera follows the ship (default); true = camera stays world-fixed and the mouse orbits it.</summary>
-    public static volatile bool FreeCam;
     /// <summary>Dev aid: raised when the player asks to be dropped above the nearest planet; the game side does it.</summary>
     public static event Action? TeleportRequested;
     public static void RequestTeleport()
@@ -146,7 +144,19 @@ public static class Controls
         TeleportRequested.Invoke();
     }
 
-    public static void ToggleFreeCam() { FreeCam = !FreeCam; Note($"Camera: {(FreeCam ? "free (world-fixed)" : "follows ship")}"); }
+    /// <summary>Set by the CenterView action; the camera code consumes it and puts the mouse-look view back on the nose.</summary>
+    public static volatile bool CenterViewRequested;
+
+    /// <summary>Raised (input thread) by the ToggleCameraMode action; the game side presses the game's own 1st/3rd-person toggle.</summary>
+    public static event Action? ToggleCameraModeRequested;
+
+    /// <summary>A controller that an enabled binding uses is connected (updated every poll).</summary>
+    public static volatile bool ControllerConnected;
+    private static long _lastControllerSeenMs;   // input thread only
+    private const long ControllerGoneMs = 1000;
+
+    /// <summary>The plugin flies the ship: switched on, and (unless RequireController is off) a bound controller is connected. Otherwise vanilla flight.</summary>
+    public static bool Active => Tuning.Enabled && (ControllerConnected || !Tuning.RequireController);
 
     private static void LoadTuning()
     {
@@ -180,11 +190,26 @@ public static class Controls
         var tuning = Tuning;
         var cmd = bindings.Evaluate(snap);
 
-        if (Pressed(bindings, snap, ButtonAction.ToggleCA)) ToggleComputerAssist();
-        if (Pressed(bindings, snap, ButtonAction.ToggleRotationAssist)) ToggleRotationAssist();
-        if (Pressed(bindings, snap, ButtonAction.ThrottleZero)) _throttle = 0;
-        if (Pressed(bindings, snap, ButtonAction.ToggleFreeCam)) ToggleFreeCam();
-        if (Pressed(bindings, snap, ButtonAction.TeleportToPlanet)) RequestTeleport();
+        // Connected at once; disconnected only after a full second without the controller, so one
+        // failed USB read doesn't hand the ship to vanilla mid-flight.
+        long nowMs = Environment.TickCount64;
+        if (bindings.AnyControllerConnected(snap)) _lastControllerSeenMs = nowMs;
+        bool connected = _lastControllerSeenMs != 0 && nowMs - _lastControllerSeenMs < ControllerGoneMs;
+        if (connected != ControllerConnected)
+        {
+            ControllerConnected = connected;
+            Note(connected ? "Controller connected: the plugin flies, the mouse looks around." : "No bound controller connected: vanilla flight (RequireController).");
+        }
+
+        // Edges are tracked every poll, but actions only fire while the plugin flies: with no
+        // controller the plugin is completely passive (vanilla keyboard and mouse).
+        bool active = Active;
+        if (Pressed(bindings, snap, ButtonAction.ToggleCA) && active) ToggleComputerAssist();
+        if (Pressed(bindings, snap, ButtonAction.ToggleRotationAssist) && active) ToggleRotationAssist();
+        if (Pressed(bindings, snap, ButtonAction.ThrottleZero) && active) _throttle = 0;
+        if (Pressed(bindings, snap, ButtonAction.CenterView) && active) CenterViewRequested = true;
+        if (Pressed(bindings, snap, ButtonAction.ToggleCameraMode) && active) ToggleCameraModeRequested?.Invoke();
+        if (Pressed(bindings, snap, ButtonAction.TeleportToPlanet) && active) RequestTeleport();
 
         long now = Environment.TickCount64;
         float dt = _lastTicks == 0 ? 0 : Math.Min(0.1f, (now - _lastTicks) / 1000f);

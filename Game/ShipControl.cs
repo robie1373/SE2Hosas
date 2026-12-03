@@ -17,6 +17,7 @@ using Keen.Game2.Simulation.GameSystems.Movement;
 using Keen.Game2.Simulation.Utils;
 using Keen.Game2.Simulation.GameSystems.AdminTools;
 using Keen.VRage.Voxels.Components;
+using Keen.Game2.Client.GameSystems.CameraSystems.Modes;
 using SE2Core;
 using SE2Hosas.Flight;
 
@@ -73,6 +74,7 @@ internal static class ShipControl
         _clientGrid = block.Grid;
         _cockpitToGrid = block.Data.GetRelativeTransform().Orientation;
         _target = null;
+        Controls.CenterViewRequested = false;
         Log.Write($"Seated: grid '{block.Grid.DisplayName}', cockpit orientation {_cockpitToGrid}");
     }
 
@@ -156,6 +158,7 @@ internal static class ShipControl
     /// </summary>
     public static bool DampenersPrefix()
     {
+        if (!Controls.Active) return true;   // vanilla flight: Z is the game's own
         if (SE2Hosas.Input.InputDevices.ShiftHeld()) return false;
         return !Controls.StepPastAltitudeHold();
     }
@@ -200,82 +203,89 @@ internal static class ShipControl
 
     // ---------------------------------------------------------------- camera (client)
 
-    private sealed class MouseTurn { public required Vector3 Fraction; public required long TimeMs; }
-    private static volatile MouseTurn? _mouseTurn;
-    private static Quaternion? _prevGridQ;   // client frame thread only
+    private static Quaternion? _prevGridQ;                  // client frame thread only
+    private static Quaternion _look = Quaternion.Identity;  // client frame thread only: mouse-look offset from the nose, ship-local
 
     /// <summary>
     /// Postfix on CockpitInputHandlerComponent.ComputeReticlePositioning (client, every frame, only in
-    /// the cockpit's target-based gyro mode). The mouse moves TargetControlData.TargetOrientation
-    /// (the aim indicator) and the 3rd-person camera springs toward it. Vanilla-style chase: the
-    /// indicator stays where the mouse put it (clamped to MouseMaxAngle off the nose) and the ship
-    /// turns toward it, at a rate proportional to how far away it is, so it slows as it lines up.
-    /// While the stick is turning the ship, the indicator is carried along so the two don't fight.
-    /// Free cam: leave it alone, so the camera stays world-fixed and the mouse orbits it.
+    /// the cockpit's target-based gyro mode). In vanilla the mouse moves TargetControlData.TargetOrientation,
+    /// the camera springs toward it and the gyros chase it. While the plugin flies the gyros ignore it
+    /// (GyroTargetPrefix), so the mouse only looks around: the look is kept as an offset from the ship,
+    /// so the view turns with the ship, and the aim indicator is drawn on the nose.
+    /// Plugin stopping (no controller): during the hand-over, park the target on the nose so the game's
+    /// gyros take over with nothing to chase; after that everything is vanilla.
     /// </summary>
     public static void ReticlePostfix(object __instance)
     {
-        if (!Controls.Tuning.Enabled) return;
-        if (Controls.FreeCam) { _prevGridQ = null; _mouseTurn = null; return; }
+        bool active = Controls.Active;
+        bool flying = Flying();      // also keeps the hand-over clock fresh while active, even before the server pairs
+        if (!active)
+        {
+            _prevGridQ = null;
+            if (!flying) return;     // vanilla
+        }
         if (ObservedBlock?.GetValue(__instance) is not CubeBlockComponent block) return;
         var grid = block.Grid;
         if (!grid.Data.TryGet<TargetControlData>(out var data)) return;
-        var tuning = Controls.Tuning;
         Quaternion gridQ = grid.Data.GetWorldTransform().Orientation;
-        Quaternion target;
 
-        if (_prevGridQ is not Quaternion prev) target = gridQ;                                // just seated / back from free cam: recentre
+        if (!active || _prevGridQ is not Quaternion prev || Controls.CenterViewRequested)
+        {
+            _look = Quaternion.Identity;   // just seated, handing over, or CenterView
+            Controls.CenterViewRequested = false;
+        }
         else
         {
-            // Vanilla just moved TargetOrientation (which we left on the ship last frame) by this
-            // frame's mouse input: that difference is the mouse delta. Apply it to our own aim.
-            Quaternion mouseDelta = Quaternion.Inverse(prev) * data.TargetOrientation;
-            target = Quaternion.Normalize(_aim * mouseDelta);
-            // Stick turning: the stick has the ship, so the indicator sits on the reticle (out of sight).
-            if (StickTurning()) target = gridQ;
+            // Last frame TargetOrientation was left at prev * _look; vanilla has since applied this
+            // frame's mouse input to it. Read the new look back as an offset from the ship.
+            _look = Quaternion.Normalize(Quaternion.Inverse(prev) * data.TargetOrientation);
         }
-        _prevGridQ = gridQ;
+        _prevGridQ = active ? gridQ : null;
 
-        // Indicator offset from the nose, in grid space.
-        Quaternion offset = Quaternion.Inverse(gridQ) * target;
-        if (offset.W < 0) offset = new Quaternion(-offset.X, -offset.Y, -offset.Z, -offset.W);
-        var xyz = new Vector3(offset.X, offset.Y, offset.Z);
-        float sinHalf = xyz.Length();
-        Vector3 axis = sinHalf > 1e-6f ? xyz / sinHalf : Vector3.Zero;
-        float angle = 2f * MathF.Atan2(sinHalf, offset.W);
-        const float deg = MathF.PI / 180f;
-        float maxAngle = Math.Max(1f, tuning.MouseMaxAngle) * deg;
-        if (angle > maxAngle && sinHalf > 1e-6f)
-        {
-            angle = maxAngle;
-            target = gridQ * Quaternion.CreateFromAxisAngle(axis, angle);
-        }
-        _aim = target;
-        float full = Math.Max(0.5f, tuning.MouseFullTurnAngle) * deg;
-        _mouseTurn = new MouseTurn { Fraction = axis * Math.Min(1f, angle / full), TimeMs = Environment.TickCount64 };
-
-        // The camera aims along TargetOrientation: keep it on the ship so the camera follows the
-        // ship's reticle. The indicator is drawn at ControlInputVector: put it along our aim.
+        // The camera aims along TargetOrientation; the indicator is drawn at ControlInputVector.
         Vector3D cockpitPos = block.Data.GetWorldTransform().Position;
-        Quaternion aimCockpit = target * data.RelativeCockpitOrientation;
         float dist = data.LastDistance > 1f ? data.LastDistance : 1000f;
-        data.TargetOrientation = gridQ;
-        data.ControlInputVector = cockpitPos + (Vector3D)(aimCockpit.GetForward() * dist);
+        ThirdPersonLook(block, active);
+        data.TargetOrientation = gridQ * _look;
+        data.ControlInputVector = cockpitPos + (Vector3D)((gridQ * data.RelativeCockpitOrientation).GetForward() * dist);
         grid.Data.Set(data);
     }
 
-    private static Quaternion _aim = Quaternion.Identity;   // client frame thread only: world orientation of the aim indicator
+    private static Vector2 _tpLast = new(float.NaN, float.NaN);
 
-    private static bool StickTurning()
+    /// <summary>
+    /// Third person: the game's ThirdPersonCameraComponent only re-aims while the ship moves, so with
+    /// the ship still the mouse look wouldn't show. Orbit the camera by the look angle instead
+    /// (target-based gyro mode rests at 0,0, and ships carry no LookOffsetData to override it).
+    /// First person needs nothing: the cockpit writes the camera's RotationData from the look.
+    /// </summary>
+    private static void ThirdPersonLook(CubeBlockComponent block, bool active)
     {
-        var c = Controls.State.Commands;
-        return MathF.Abs(c.Pitch) > 0.02f || MathF.Abs(c.Yaw) > 0.02f || MathF.Abs(c.Roll) > 0.02f;
+        var session = block.Entity.GetSession();
+        ThirdPersonCameraComponent? cam = null;
+        foreach (var e in session.GetEntitiesOfType<ThirdPersonCameraComponent>()) { cam = e.Get<ThirdPersonCameraComponent>(); break; }
+        if (cam == null) { _tpLast = new(float.NaN, float.NaN); return; }
+        Vector3 f = active ? _look.GetForward() : Vector3.Forward;
+        float yaw = MathHelper.ToDegrees(MathF.Atan2(f.X, -f.Z)) * ThirdPersonYawSign;
+        float pitch = Math.Clamp(MathHelper.ToDegrees(MathF.Asin(Math.Clamp(f.Y, -1f, 1f))) * ThirdPersonPitchSign, -85f, 80f);
+        if (MathF.Abs(yaw - _tpLast.X) < 0.01f && MathF.Abs(pitch - _tpLast.Y) < 0.01f) return;
+        _tpLast = new(yaw, pitch);
+        cam.ForceRotation(new Vector3(yaw, pitch, 0f), instant: true);
     }
+    // Same sign conventions as the first-person camera's RotationData (verified in game).
+    private const float ThirdPersonYawSign = 1f, ThirdPersonPitchSign = 1f;
 
-    private static Vector3 CurrentMouseTurn()
+    private static long _lastActiveMs;
+    /// <summary>When the plugin stops flying (controller unplugged), it keeps control this long so the
+    /// client can park the aim target on the nose before the game's gyros take over.</summary>
+    private const long HandoverMs = 500;
+
+    /// <summary>The flight model flies the piloted ship: the plugin is active, or was a moment ago (hand-over).</summary>
+    private static bool Flying()
     {
-        var m = _mouseTurn;
-        return m != null && Environment.TickCount64 - m.TimeMs < 100 ? m.Fraction : Vector3.Zero;
+        long now = Environment.TickCount64;
+        if (Controls.Active) { _lastActiveMs = now; return true; }
+        return now - _lastActiveMs < HandoverMs;
     }
 
     /// <summary>Server thrust job, while unpaired: is this grid where the player's grid is?</summary>
@@ -297,13 +307,13 @@ internal static class ShipControl
     private static bool IsPiloted(DEntity e)
     {
         var t = _target;
-        return t != null && t.Server == e && Controls.Tuning.Enabled;
+        return t != null && t.Server == e && Flying();
     }
 
     /// <summary>For hooks that get no entity id: same grid if it sits where the piloted grid was this tick.</summary>
     private static bool IsPilotedAt(in WorldTransform wt, in RigidBodyData body)
     {
-        if (_target == null || !Controls.Tuning.Enabled) return false;
+        if (_target == null || !Flying()) return false;
         double tol = 0.25 + body.LinearVelocity.Length() * (2.0 / 60.0);
         return (wt.Position - _serverPos).LengthSquared() < tol * tol;
     }
@@ -322,12 +332,12 @@ internal static class ShipControl
         return false;
     }
 
-    /// <summary>Prefix on ComputeTorqueTarget (cockpit's target-orientation mode): we own rotation, ignore the target.</summary>
+    /// <summary>Prefix on ComputeTorqueTarget (cockpit's target-orientation mode): we own rotation, ignore the target (the mouse only looks around).</summary>
     public static bool GyroTargetPrefix(DEntity grid, WorldTransform transform, in MaxTorqueData maxTorqueData)
     {
         if (!IsPiloted(grid)) return true;
         _maxTorque = maxTorqueData.MaxTorque;
-        _gameTurnRate = Vector3.Zero;   // mouse steering arrives as ShipState.MouseTurn (ReticlePostfix)
+        _gameTurnRate = Vector3.Zero;
         _serverPos = transform.Position;
         Controls.GyroMode = "Target-based";
         if (!_firstGyro) { _firstGyro = true; Log.Write($"Gyro hook live, target mode (max torque {_maxTorque:0} N·m)."); }
@@ -353,7 +363,7 @@ internal static class ShipControl
         EntityData<ActiveThrustData> activeThrustData,
         Writable<VoluntaryThrustData> voluntaryThrustData, Optional<CustomGravity> gravityData, Vector3 __state)
     {
-        if (_target == null && Controls.Tuning.Enabled) TryPair(entity, in worldTransform);
+        if (_target == null && Controls.Active) TryPair(entity, in worldTransform);
         if (!IsPiloted(entity)) return;
         var target = _target!;
         var control = Controls.State;
@@ -385,7 +395,6 @@ internal static class ShipControl
             GameMovement = controlData.Movement,
             GameTurnRate = _gameTurnRate,
             ThrustOverride = overrideThrustData.HasValue ? overrideThrustData.Value.DirectionalThrust : Vector3.Zero,
-            MouseTurn = Controls.GyroMode == "Target-based" ? CurrentMouseTurn() : Vector3.Zero,
         };
         Controls.ReportDampeners(dampeningData.HasValue, __state.LengthSquared() > 0.05f * 0.05f);
         var o = FlightModel.Compute(in s, control.Commands, control.Throttle, Controls.Translation, Controls.RotationAssist, tuning);
@@ -440,7 +449,7 @@ internal static class ShipControl
 
     public static void ClearTelemetryIfIdle()
     {
-        if (_target == null && Controls.Ship.Piloting) Controls.Ship = new Telemetry();
+        if ((_target == null || !Controls.Active) && Controls.Ship.Piloting) Controls.Ship = new Telemetry();
     }
 
     private static string Fmt(Vector3 v) => $"({v.X:0},{v.Y:0},{v.Z:0})";

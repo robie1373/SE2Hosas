@@ -75,7 +75,6 @@ public static class TuningServer
             case "/save": Controls.SetTuning(Controls.Tuning, save: true); body = "{}"; break;
             case "/defaults": Controls.SetTuning(new Tuning(), save: false); body = "{}"; break;
             case "/toggleCA": Controls.ToggleComputerAssist(); body = "{}"; break;
-            case "/toggleCam": Controls.ToggleFreeCam(); body = "{}"; break;
             case "/toggleRot": Controls.ToggleRotationAssist(); body = "{}"; break;
             default: body = Page; type = "text/html; charset=utf-8"; break;
         }
@@ -99,14 +98,13 @@ public static class TuningServer
             caLabel = Controls.TranslationLabel,
             rot = Controls.RotationAssist,
             gyroMode = Controls.GyroMode,
-            freeCam = Controls.FreeCam,
             throttle = st.Throttle,
             focused = snap.GameFocused,
             ship = Controls.Ship,
             commands = new { c.Forward, c.Right, c.Up, c.Pitch, c.Yaw, c.Roll },
             devices = snap.Devices.Select(d => new
             {
-                d.Name, d.Kind, d.SameNameIndex, d.Id,
+                d.Name, d.Kind, d.SameNameIndex, d.Id, d.UsbId,
                 axes = d.AxisNames.Zip(d.Axes, (n, v) => new { n, v }),
                 pressed = d.ButtonNames.Where((_, i) => d.Buttons[i]),
             }),
@@ -134,7 +132,7 @@ button.alt{background:#39414d}.assist{font-size:22px;font-weight:700}.on{color:#
 <h1>SE2 HOSAS: live tuning</h1>
 <section><h2>Flight</h2>
 <div class="row"><span class="assist" id="ca"></span><button onclick="fetch('/toggleCA')" title="Presses the game's dampener toggle (Z). Rotation assist follows it.">Toggle CA (Z)</button></div>
-<div class="row"><span class="assist" id="rot"></span><button class="alt" onclick="fetch('/toggleRot')" title="Rotational dampening on its own (Shift+Z).">Toggle rotation (Shift+Z)</button><button class="alt" onclick="fetch('/toggleCam')" id="cam">Camera</button></div>
+<div class="row"><span class="assist" id="rot"></span><button class="alt" onclick="fetch('/toggleRot')" title="Rotational dampening on its own (Shift+Z).">Toggle rotation (Shift+Z)</button></div>
 <div id="gyro" class="note"></div>
 <div id="ship" class="muted"></div><div id="focus" class="muted"></div>
 <h2 style="margin-top:12px">This ship as built</h2><div id="caps" class="muted"></div>
@@ -158,14 +156,13 @@ async function tick(){try{const s=await (await fetch('/state')).json();
  const ca=document.getElementById('ca');ca.textContent='Translation assist (dampeners) '+s.caLabel;ca.className='assist '+(s.ca?'on':'off');
  const ro=document.getElementById('rot');ro.textContent='Rotation assist '+(s.rot?'ON':'OFF');ro.className='assist '+(s.rot?'on':'off');
  const gy=document.getElementById('gyro');gy.style.display=s.gyroMode==='Target-based'?'block':'none';
- gy.textContent="This cockpit uses Target-based gyro mode, so the mouse steers like vanilla: it moves the aim indicator up to MouseMaxAngle off the nose and the ship turns toward it, slowing as it lines up (MouseFullTurnAngle = how far off asks for the full turn rate). Sticks command turn rate directly and carry the indicator along with the nose. With free cam on, the camera stays world-fixed and the mouse orbits it without steering.";
- document.getElementById('cam').textContent='Camera: '+(s.freeCam?'FREE':'FOLLOWS SHIP');
+ gy.textContent="This cockpit uses Target-based gyro mode. While the plugin flies, the mouse only looks around (the view turns with the ship; CenterView puts it back on the nose) and never steers.";
  const caps=document.getElementById('caps');caps.innerHTML='';if(s.ship.Piloting){for(const t of [`Linear accel: ${s.ship.Accel}`,`Turn accel: ${s.ship.TurnAccel}`,`CA-on top turn rate: ${s.ship.TurnRateMax}`,`Game limits: speed ${s.ship.SpeedLimit.toFixed(0)} m/s · turn ${s.ship.AngularLimit.toFixed(2)} rad/s`])caps.append(el('div',null,t))}
  const sh=s.ship;document.getElementById('ship').textContent=sh.Piloting?`Speed ${sh.Speed.toFixed(1)} m/s · turn ${sh.AngularSpeed.toFixed(2)} rad/s · mass ${(sh.Mass/1000).toFixed(1)} t · gravity ${sh.Gravity.toFixed(2)} m/s² · gyro ${sh.MaxTorque.toFixed(0)} N·m · force ${sh.Force}`:'Not piloting a ship (sit in a cockpit).';
  document.getElementById('focus').textContent=s.focused?'':'Game window not focused: keyboard binds paused (controllers still work).';
  const c=document.getElementById('cmds');c.innerHTML='';for(const [k,v] of Object.entries(s.commands))c.append(bar(k,v));if(s.throttle)c.append(bar('Throttle (held)',s.throttle));
  const d=document.getElementById('devs');d.innerHTML='';if(!s.devices.length)d.append(el('div','muted','No controllers found. Plug one in; it appears within 3 seconds.'));
- for(const dev of s.devices){const w=el('div','dev');w.append(el('div',null,dev.Name),el('small',null,`${dev.Kind}${dev.SameNameIndex?' #'+(dev.SameNameIndex+1):''} · ${dev.Id}`));
+ for(const dev of s.devices){const w=el('div','dev');w.append(el('div',null,dev.Name),el('small',null,`${dev.Kind}${dev.SameNameIndex?' #'+(dev.SameNameIndex+1):''}${dev.UsbId?' · '+dev.UsbId:''} · ${dev.Id}`));
   for(const a of dev.axes)w.append(bar(a.n,a.v,a.n==='LT'||a.n==='RT'));w.append(el('div','pressed',dev.pressed.length?'Pressed: '+dev.pressed.join(', '):''));d.append(w)}
  if(!built)buildTune(s.tuning);else for(const f of s.tuning){const i=document.getElementById('t_'+f.name);if(i&&document.activeElement!==i){if(f.kind==='bool')i.checked=f.value;else i.value=f.value}}
  document.getElementById('files').textContent=`Bindings: ${s.files.bindings} · Tuning: ${s.files.tuning}`;

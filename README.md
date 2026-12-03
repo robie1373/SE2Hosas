@@ -6,7 +6,8 @@ it off, you fly fully Newtonian.
 
 Space Engineers 2 only supports keyboard and mouse. SE2Hosas is a game plugin that reads Xbox-style
 pads and DirectInput sticks, throttles, pedals and wheels, and flies the ship you're sitting in with
-the ship's own thrusters and gyros. Keyboard and mouse keep working alongside your controllers.
+the ship's own thrusters and gyros. The keyboard keeps working alongside your controllers, and the
+mouse becomes a look-around camera. Unplug your controllers and the game is plain vanilla again.
 
 > **Status: prototype.** Single player only. Built against Space Engineers 2 **4.0.0.3169**
 > (Steam); a game update can break it.
@@ -34,12 +35,15 @@ the ship's own thrusters and gyros. Keyboard and mouse keep working alongside yo
   pedals, wheels, and Nintendo-mode pads such as the 8BitDo Ultimate 2C. Use several at once;
   their inputs are merged.
 - **CA-on** (Computer Assist, default): the stick asks for a velocity and a turn rate, and the ship's real thrusters
-  and gyros get it there. Let go and the ship stops. Holds altitude in gravity.
+  and gyros get it there. It's proportional: a small deflection asks for a small speed, full
+  deflection for the ship's top speed. Let go and the ship stops. Holds altitude in gravity.
 - **CA-off**: Newtonian. The stick is raw thrust and torque; nothing damps; momentum is yours.
 - **Two-stage dampeners in gravity**, SE1-style: on → altitude hold → off.
 - **Ship as built**: turn rates and acceleration come from the grid's actual gyros, thrusters and
   mass, and update live as blocks are added, damaged or switched off.
-- **Mouse steering** in target-orientation cockpits that chases the aim indicator like vanilla.
+- **Mouse look**: with a controller connected, the mouse looks around and never steers; the scroll
+  wheel stays the game's own (zoom where the game supports it).
+- **Vanilla without a controller**: no controller connected, no plugin; plug one in and it flies.
 - **Hot-reloaded config**: edit `bindings.json` or `tuning.json` while flying and changes apply
   within a second.
 - **Live tuning page** in your browser: every controller's axes and buttons, the merged commands,
@@ -59,11 +63,12 @@ controller flight needs on top.
   from its real gyros, so a badly built or damaged ship flies like one.
 - **The game's limits still apply**: its speed limit and turn-rate limit (tuning values scale
   them, `1` = vanilla).
-- **Keyboard and mouse are untouched.** The game's own bindings keep working and blend with the
-  controllers.
-- **Mouse steering works like vanilla** target-orientation flight: the ship chases the aim
-  indicator.
-- **The vanilla third-person camera** still follows the ship's aim.
+- **Keyboard flight keys keep working** and blend with the controllers.
+- **No controller = vanilla.** With no bound controller connected the plugin does nothing at all:
+  keyboard and mouse fly exactly as in the unmodded game, in either gyro mode.
+- **The game's own controls.** The mouse look moves the game's own cockpit camera, and controller
+  buttons for game functions (dampeners, first/third person) press the game's own handlers, so
+  the HUD and the game's state always agree.
 - **K-menu thrust overrides** still work (added on top of the flight model).
 - `Enabled` off on the tuning page gives you vanilla flight back without restarting.
 
@@ -84,7 +89,10 @@ controller flight needs on top.
 - **Multi-device input**: any mix of pads, sticks, throttles and pedals at once, with per-binding
   deadzone, expo, invert, scale and throttle-lever range.
 - **Incremental throttle**: an optional throttle that stays where you leave it.
-- **Free-cam toggle**: leave the camera world-fixed and watch the ship fly past.
+- **Mouse look**: with a controller connected, the mouse only looks around (the view turns with
+  the ship) and never steers. CenterView puts the view back on the nose.
+- **Passive without a controller**: no bound controller connected means plain vanilla keyboard and
+  mouse flight; the plugin takes over again the moment you plug a controller back in.
 - **Live tuning page and hot-reloaded config files**, so you can tune the feel without restarting.
 - **Dev aid**: Numpad 9 drops the ship above the nearest planet for quick atmosphere testing.
 
@@ -126,7 +134,8 @@ To stop using the plugin, start the game normally (or clear that launch option).
 
 ## Default controls
 
-The plugin adds controller bindings on top of the game's own keyboard and mouse controls.
+The plugin adds controller bindings on top of the game's own keyboard and mouse controls. Its
+keys below only work while a bound controller is connected; without one, the game is vanilla.
 
 ### Xbox-style gamepad
 
@@ -140,7 +149,7 @@ The plugin adds controller bindings on top of the game's own keyboard and mouse 
 | RB / LB | Strafe right / left |
 | View (Back) | Toggle computer assist (same as Z) |
 | Left stick click | Throttle to zero (only with `IncrementalThrottle` on) |
-| Right stick click | Camera: follow ship / free |
+| Right stick click | Center view (mouse look back on the nose) |
 
 An equivalent set for an **8BitDo pad in Nintendo ("Pro Controller") mode** is included too.
 
@@ -151,8 +160,8 @@ An equivalent set for an **8BitDo pad in Nintendo ("Pro Controller") mode** is i
 | Z | Dampeners / computer assist (the game's own key; see [Computer Assist](#computer-assist-ca)) |
 | Shift+Z | Toggle rotation assist on its own |
 | Numpad 0 | Toggle computer assist (same as Z) |
-| Numpad 5 | Camera: follow ship / free (world-fixed) |
-| Numpad 9 | Dev aid: drop the ship 2 km above the nearest planet's highest hills |
+| Numpad 5 | Center view (mouse look back on the nose) |
+| Numpad 9 | Dev aid: drop the ship 2 km above the nearest planet's highest hills (uses the game's admin teleport; not yet verified in every setup) |
 
 HOSAS and HOTAS have no defaults, because every stick is different: see
 [Binding a HOSAS, HOTAS or other stick](#binding-a-hosas-hotas-or-other-stick).
@@ -175,12 +184,26 @@ its own.
 In gravity, Z steps **ON → ALT HOLD → OFF → ON**. In space it's simply **ON ↔ OFF**. Set
 `TwoStageDampeners` to off on the tuning page to skip ALT HOLD everywhere.
 
-**Mouse steering**: in a cockpit using target-orientation gyro mode, the mouse moves an aim
-indicator up to `MouseMaxAngle` (30°) off the nose and the ship turns toward it, slowing as it
-lines up. While you steer with a stick, the indicator snaps back onto the reticle.
+**Mouse**: while the plugin flies, the mouse never steers; the sticks own the ship. (Mouse and
+sticks steering at once felt wrong in testing, and the mouse's aim point fought CA-off Newtonian
+rotation.) In a cockpit using target-based gyro mode the mouse looks around instead: the look is
+held relative to the ship, so the view turns with it, and the aim indicator stays on the nose. In
+first person you turn your head in the cockpit; in third person the camera orbits the ship.
+**CenterView** puts the view back on the nose. The scroll wheel is left to the game. In Angular
+gyro mode the game has no aim point to look with, so the mouse does nothing. The same rule (mouse =
+camera) is meant to carry over to controllable turrets and cameras if SE2 adds them.
 
-**Camera**: the third-person camera follows the ship. The free-cam toggle leaves it world-fixed so
-you can watch the ship fly past.
+**No controller, no plugin**: with `RequireController` on (the default), the plugin only flies
+while a controller that your bindings use is connected. With none connected it is completely
+passive: its buttons and keys (Numpad 0/5/9, Shift+Z) do nothing and Z, mouse and keyboard behave
+exactly as in vanilla, in either gyro mode. Unplug mid-flight and, after a 1-second grace period (so
+one dropped USB read doesn't hand the ship over), the plugin parks the aim point on the nose for
+half a second so the ship doesn't swing, then lets go. Plug the controller back in and the plugin
+takes over again.
+
+**Game keys on the controller**: the goal is that every game control you can bind to a key can
+also be bound to a controller button. So far: `ToggleCA` (Z, dampeners) and `ToggleCameraMode` (V,
+first/third person); the rest is on the [roadmap](#roadmap).
 
 ## Binding a HOSAS, HOTAS or other stick
 
@@ -202,26 +225,39 @@ A binding names an **action**, the **device** and the **input**:
   "Name": "HOSAS A",
   "Enabled": true,
   "Bindings": [
-    { "Action": "Pitch",   "Device": "Right stick name", "Input": "Y", "Invert": true },
-    { "Action": "Roll",    "Device": "Right stick name", "Input": "X" },
-    { "Action": "Yaw",     "Device": "Right stick name", "Input": "RZ", "Expo": 0.3 },
-    { "Action": "Forward", "Device": "Left stick name",  "Input": "Y", "Invert": true },
-    { "Action": "Right",   "Device": "Left stick name",  "Input": "X" },
-    { "Action": "Up",      "Device": "Left stick name",  "Input": "RZ" },
-    { "Action": "ToggleCA", "Device": "Left stick name", "Input": "Button1" }
+    { "Action": "Pitch",   "Device": "VID_3344&PID_03EB", "Input": "Y", "Deadzone": 0.03, "Expo": 0.2 },
+    { "Action": "Roll",    "Device": "VID_3344&PID_03EB", "Input": "X", "Deadzone": 0.03, "Expo": 0.2 },
+    { "Action": "Yaw",     "Device": "VID_3344&PID_03EB", "Input": "Z", "Deadzone": 0.05, "Expo": 0.2 },
+    { "Action": "CenterView",       "Device": "VID_3344&PID_03EB", "Input": "Button12" },
+    { "Action": "ToggleCameraMode", "Device": "VID_3344&PID_03EB", "Input": "Button30" },
+    { "Action": "Forward", "Device": "VID_3344&PID_83EB", "Input": "Y", "Deadzone": 0.03 },
+    { "Action": "Right",   "Device": "VID_3344&PID_83EB", "Input": "X", "Deadzone": 0.03 },
+    { "Action": "Up",      "Device": "VID_3344&PID_83EB", "Input": "Z", "Deadzone": 0.05 },
+    { "Action": "ToggleCA", "Device": "VID_3344&PID_83EB", "Input": "Button30" }
   ]
 }
 ```
 
-Replace the device names with the ones the tuning page shows. A part of the name is enough
-(matching ignores upper and lower case).
+That's the author's Virpil WarBRD-D pair, as flown and tested:
+
+- right stick `VID_3344&PID_03EB`: forward = nose down, back = nose up, left/right = roll, twist =
+  yaw; Button12 = CenterView (it's also the author's eye-tracker toggle, so one press recentres
+  both); Button30 = first/third person
+- left stick `VID_3344&PID_83EB`: forward/back = forward/back, left/right = strafe, twist clockwise =
+  up, anticlockwise = down; Button30 = computer assist
+- deadzones: `0.03` on the main axes, `0.05` on the twists; expo `0.2` on rotation, none on
+  translation (omitted fields take the defaults below) For `Device`, use what the tuning page
+shows for your stick: either its **USB id** (`VID_xxxx&PID_xxxx`, exact) or its **name** (a part
+is enough; case is ignored). Prefer the USB id: Windows sometimes gives two different sticks the
+same name (both Virpils above report themselves as "RIGHT VPC Stick"), and the USB id doesn't
+change when you move the stick to another port.
 
 **Actions**
 
 | Kind | Actions |
 |---|---|
 | Axes | `Forward`, `Right`, `Up`, `Pitch`, `Yaw`, `Roll` (positive = forward, right, up, nose up, nose right, right wing down) |
-| Buttons | `ToggleCA`, `ToggleRotationAssist`, `ToggleFreeCam`, `ThrottleZero`, `TeleportToPlanet` |
+| Buttons | `ToggleCA`, `ToggleRotationAssist`, `CenterView`, `ToggleCameraMode`, `ThrottleZero`, `TeleportToPlanet` |
 
 A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and holding it means
 "down".
@@ -231,9 +267,9 @@ A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and h
 | Field | Meaning | Default |
 |---|---|---|
 | `Action` | One of the actions above | (required) |
-| `Device` | Product name or part of it; `XInput` for any Xbox pad; `Keyboard` | (required) |
+| `Device` | USB id (`VID_xxxx&PID_xxxx`), or product name or part of it; `XInput` for any Xbox pad; `Keyboard` | (required) |
 | `Input` | DirectInput: `X`, `Y`, `Z`, `RX`, `RY`, `RZ`, `Slider0`, `Slider1`, `Button1`…, `Hat1Up`…<br>Xbox pad: `LeftX`, `LeftY`, `RightX`, `RightY`, `LT`, `RT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `Back`, `Start`, `LS`, `RS`, `DUp`…<br>Keyboard: `Numpad0`, `Shift+Z`… | (required) |
-| `DeviceIndex` | Which of two identically named devices (two of the same stick): `0` or `1` | `0` |
+| `DeviceIndex` | Which of two devices with the same name or USB id (two of the same stick): `0` or `1` | `0` |
 | `DeviceGuid` | Exact DirectInput instance GUID. Most precise, but changes if the device moves USB port or PC | none |
 | `Invert` | Flip the direction | `false` |
 | `Deadzone` | Ignore movement below this fraction of travel (0–0.95) | `0.05` |
@@ -241,7 +277,9 @@ A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and h
 | `Scale` | Output multiplier; for a button on an axis action, the value it gives (e.g. `-1`) | `1` |
 | `Range` | `Full` for sticks (−1..1); `Unit` for throttle levers and sliders (0..1) | `Full` |
 
-All enabled sets are merged, so a stick set and the gamepad set can stay on together. Set
+For now all enabled sets are merged, so a stick set and the gamepad set can stay on together. This
+is temporary: **profiles** will replace it (one profile active at a time, picked by hand, the last
+one used remembered; devices within a profile still merge). Set
 `"Enabled": false` to switch a set off without deleting it. If `bindings.json` won't parse, the
 plugin falls back to the defaults and says so in its log.
 
@@ -249,9 +287,10 @@ plugin falls back to the defaults and says so in its log.
 
 While the game is running, <http://localhost:8742/> (or the next free port up to 8761) shows:
 
-- every controller with its live axes and buttons
+- every connected controller with its name, USB id and live axes and buttons (a controller
+  disappears from the list when you unplug it and comes back when you plug it in)
 - the merged flight commands
-- computer-assist, rotation-assist and camera state, with buttons to toggle them
+- computer-assist and rotation-assist state, with buttons to toggle them
 - ship telemetry: mass, thrust, torque, speed and turn limits, acceleration
 - every tuning value, editable while you fly
 
@@ -267,7 +306,7 @@ are multipliers on what the ship can do as built (`1` = exactly as designed). A 
 | `TurnRampTime` | CA-on top turn rate = what the gyros reach in this many seconds | `1` |
 | `IncrementalThrottle` | Forward stick moves a throttle that stays put, instead of springing back | off |
 | `TwoStageDampeners` | ON → ALT HOLD → OFF in gravity; off = plain on/off | on |
-| `MouseMaxAngle` | How far (degrees) the mouse aim indicator can lead the nose | `30` |
+| `RequireController` | Fly with the plugin only while a bound controller is connected; otherwise vanilla | on |
 | `TeleportAltitude` | Height for the Numpad 9 dev teleport (metres) | `2000` |
 
 The page describes every value when you hover over it.
@@ -277,7 +316,7 @@ The page describes every value when you hover over it.
 | Problem | Try |
 |---|---|
 | Nothing happens in game | Check the game log in `%APPDATA%\SpaceEngineers2\Temp\Logs\` for "Plugin NOT loaded". Make sure Steam allowed the launch arguments. |
-| A controller does nothing | Is it listed on the tuning page? Wireless pads often go to sleep: wake it up. Check the binding's `Device` matches the name shown. |
+| A controller does nothing | Is it listed on the tuning page? Wireless pads often go to sleep: wake it up. Check the binding's `Device` matches the name or USB id (`VID_xxxx&PID_xxxx`) shown. Two sticks with the same name? Use the USB id. |
 | An axis moves the wrong way | Set `"Invert": true` on that binding. |
 | The ship drifts with sticks centred | Raise that binding's `Deadzone`. |
 | The plugin stopped working after a game update | The game changed under it; see the plugin log and check for a newer build. |
@@ -290,8 +329,7 @@ Logs:
 ## Known limits
 
 - Prototype: single player only.
-- While you pilot, the plugin owns rotation: in target-orientation cockpits the mouse indicator
-  becomes a turn request instead of driving the gyros directly.
+- While the plugin flies, the mouse can't steer. In Angular gyro mode it does nothing at all.
 - SE2 has no per-grid gyro or thruster power sliders yet; the tuning page's authority multipliers
   stand in for them (whole grid) until the game adds its own.
 - K-menu thrust overrides are added on top of the flight model's thrust.
@@ -346,6 +384,11 @@ Planned features, grouped by theme (not in priority order).
   button (keyboard, mouse, pads, two HOSAS sets), all tuning values, a live axis monitor, and
   backup / export / import.
 - **Default HOSAS binding sets**, built and tested on real hardware.
+- **Profiles** (next up): one binding profile active at a time (per controller setup), picked by
+  hand, defaulting to the last one used. Replaces today's "all enabled sets merge".
+- **The author's tested Virpil layout as a built-in default** (see the binding example).
+- **Pinky lever** (the Virpil's centreless Slider0): find it a job, e.g. boost, brake or the speed
+  limiter's cap.
 
 ### Controllers
 
@@ -360,6 +403,10 @@ Planned features, grouped by theme (not in priority order).
     wheel does
 - **Tank-style controls for rovers**: twin sticks or twin pedals, each side driving its own side's
   wheels or tracks.
+- **Every game control on a controller button**: anything the game lets you bind to a key
+  (lights, parking brake, power, camera, toolbar slots…) bindable to a controller button too.
+- **Stick camera look**: look around with a thumb stick or hat, like the mouse does.
+- **Eye tracking** (Tobii or similar) for camera look, with a toggle that also recentres.
 
 ### Atmospheric flight
 
@@ -375,6 +422,8 @@ Planned features, grouped by theme (not in priority order).
 - **Velocity HUD**: signed velocity relative to the locked target, else the thing under the
   reticle, else the planet you're in the gravity of, else world origin.
 - **Per-grid gyro and thruster power controls**, until SE2 adds its own.
+- **Speed limiter** with a 20 m/s notch, to stay under SE2's no-crash-damage speed.
+- **Free cam** (if players ask for it): a world-fixed camera that doesn't turn with the ship.
 
 The working list is in [TODO.md](TODO.md). Ideas welcome: see below.
 

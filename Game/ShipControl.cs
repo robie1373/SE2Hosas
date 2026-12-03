@@ -85,12 +85,12 @@ internal static class ShipControl
         _prevGridQ = null;
     }
 
-    /// <summary>The FA button presses the game's own dampener toggle (so the vanilla HUD shows it). Any thread.</summary>
+    /// <summary>The CA (computer assist) button presses the game's own dampener toggle (so the vanilla HUD shows it). Any thread.</summary>
     private static void PressGameDampenerToggle()
     {
         var h = _handler;
         var m = ToggleDampenersMethod;
-        if (h == null || m == null) { Log.Write("FA toggle ignored: not seated."); return; }
+        if (h == null || m == null) { Log.Write("CA toggle ignored: not seated."); return; }
         Singleton<VRageCore>.Instance.UpdateQueue.Enqueue(() =>
         {
             try

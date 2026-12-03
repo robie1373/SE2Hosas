@@ -14,7 +14,7 @@ public sealed class Tuning
     [Description("Master switch. Off = vanilla flight.")]
     public bool Enabled { get; set; } = true;
 
-    [Description("Forward stick moves a throttle that stays where you leave it (gamepad ED-style), instead of springing back.")]
+    [Description("Forward stick moves a throttle that stays where you leave it, instead of springing back.")]
     public bool IncrementalThrottle { get; set; } = false;
     [Description("Incremental throttle: throttle travel per second at full stick.")]
     public float IncrementalThrottleRate { get; set; } = 0.6f;
@@ -24,33 +24,33 @@ public sealed class Tuning
     public float ThrustAuthority { get; set; } = 1.0f;
     [Description("Share of the ship's gyro torque the controls may use, all axes (1 = all of it).")]
     public float TorqueAuthority { get; set; } = 1.0f;
-    [Description("Share of gyro torque on the pitch axis. Scales pitch acceleration and FA-on top pitch rate.")]
+    [Description("Share of gyro torque on the pitch axis. Scales pitch acceleration and CA-on top pitch rate.")]
     public float PitchAuthority { get; set; } = 1.0f;
     [Description("Share of gyro torque on the yaw axis.")]
     public float YawAuthority { get; set; } = 1.0f;
     [Description("Share of gyro torque on the roll axis.")]
     public float RollAuthority { get; set; } = 1.0f;
 
-    // --- FA-on
-    [Description("FA-on top turn rate = what the gyros reach in this many seconds of full torque (capped by the game's turn limit). Bigger = faster top rates.")]
+    // --- CA-on
+    [Description("CA-on top turn rate = what the gyros reach in this many seconds of full torque (capped by the game's turn limit). Bigger = faster top rates.")]
     public float TurnRampTime { get; set; } = 1.0f;
     [Description("Multiplier on the game's own turn-rate cap.")]
     public float TurnRateLimitScale { get; set; } = 1.0f;
-    [Description("FA-on: how hard the assist chases the commanded turn rate (1/s).")]
+    [Description("CA-on: how hard the assist chases the commanded turn rate (1/s).")]
     public float RotationGain { get; set; } = 6f;
-    [Description("FA-on top speed as a multiplier on the game's speed limit.")]
+    [Description("CA-on top speed as a multiplier on the game's speed limit.")]
     public float SpeedLimitScale { get; set; } = 1.0f;
-    [Description("FA-on forward top speed, multiplier on the above.")]
+    [Description("CA-on forward top speed, multiplier on the above.")]
     public float ForwardSpeedScale { get; set; } = 1.0f;
-    [Description("FA-on reverse top speed multiplier.")]
+    [Description("CA-on reverse top speed multiplier.")]
     public float BackwardSpeedScale { get; set; } = 1.0f;
-    [Description("FA-on strafe top speed multiplier.")]
+    [Description("CA-on strafe top speed multiplier.")]
     public float LateralSpeedScale { get; set; } = 1.0f;
-    [Description("FA-on up/down top speed multiplier.")]
+    [Description("CA-on up/down top speed multiplier.")]
     public float VerticalSpeedScale { get; set; } = 1.0f;
-    [Description("FA-on: how hard the assist chases the commanded velocity (1/s). Acceleration is always limited by the ship's thrust.")]
+    [Description("CA-on: how hard the assist chases the commanded velocity (1/s). Acceleration is always limited by the ship's thrust.")]
     public float VelocityGain { get; set; } = 1.2f;
-    [Description("FA-on holds altitude with thrust. Multiplier on the gravity the game reports (the game simulates 2x what it displays).")]
+    [Description("CA-on holds altitude with thrust. Multiplier on the gravity the game reports (the game simulates 2x what it displays).")]
     public float GravityCompensation { get; set; } = 2.0f;
 
     [Description("SE1-style two-stage dampeners in gravity: first Z press keeps altitude hold (vertical speed relative to the planet held, forward/lateral Newtonian), second press turns all translation assist off, third turns it back on. Off = Z is a plain on/off toggle (current SE2 vanilla).")]

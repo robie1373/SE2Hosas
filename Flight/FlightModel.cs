@@ -41,7 +41,7 @@ public struct FlightOutput
     public Vector3 AngularImpulse;    // N·m·s, grid-local, to apply this tick
     // Derived ship capabilities (cockpit frame: pitch, yaw, roll), for the tuning page.
     public Vector3 TurnAccel;         // rad/s² at full authority
-    public Vector3 TurnRateMax;       // rad/s that full stick asks for in FA-on
+    public Vector3 TurnRateMax;       // rad/s that full stick asks for in CA-on
 }
 
 /// <summary>
@@ -49,8 +49,8 @@ public struct FlightOutput
 /// acceleration, gyro torque / moment of inertia gives angular acceleration, the game's own limits
 /// cap speed and turn rate. Tuning values are multipliers on those stats (1.0 = the ship as built).
 ///
-/// FA-on (Elite-style assist): stick = fraction of the ship's top speed / turn rate; the computer
-/// uses the real thrusters and gyros to get there. FA-off (Newtonian): stick = fraction of the
+/// CA-on (computer assist): stick = fraction of the ship's top speed / turn rate; the computer
+/// uses the real thrusters and gyros to get there. CA-off (Newtonian): stick = fraction of the
 /// ship's thrust and torque; nothing damps.
 /// </summary>
 public static class FlightModel

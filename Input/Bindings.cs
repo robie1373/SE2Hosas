@@ -13,9 +13,9 @@ public static class AxisAction
 /// <summary>Button actions (fire once per press).</summary>
 public static class ButtonAction
 {
-    /// <summary>ToggleFA presses the game's own dampener toggle (rotation assist follows it); ToggleRotationAssist flips rotational dampening alone.</summary>
-    public const string ToggleFA = "ToggleFA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", ToggleFreeCam = "ToggleFreeCam", TeleportToPlanet = "TeleportToPlanet";
-    public static readonly string[] All = { ToggleFA, ToggleRotationAssist, ThrottleZero, ToggleFreeCam, TeleportToPlanet };
+    /// <summary>ToggleCA (computer assist) presses the game's own dampener toggle (rotation assist follows it); ToggleRotationAssist flips rotational dampening alone.</summary>
+    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", ToggleFreeCam = "ToggleFreeCam", TeleportToPlanet = "TeleportToPlanet";
+    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, ToggleFreeCam, TeleportToPlanet };
 }
 
 public sealed class Binding
@@ -96,7 +96,7 @@ public sealed class BindingsFile
                         X(AxisAction.Up, "LT", scale: -1f, dz: 0.02f, expo: 0f),
                         X(AxisAction.Right, "RB", expo: 0f),
                         X(AxisAction.Right, "LB", scale: -1f, expo: 0f),
-                        X(ButtonAction.ToggleFA, "Back"),
+                        X(ButtonAction.ToggleCA, "Back"),
                         X(ButtonAction.ThrottleZero, "LS"),
                         X(ButtonAction.ToggleFreeCam, "RS"),
                     },
@@ -109,7 +109,7 @@ public sealed class BindingsFile
                         P(AxisAction.Forward, "Y", invert: true), P(AxisAction.Yaw, "X"), P(AxisAction.Pitch, "RY"), P(AxisAction.Roll, "RX"),
                         PB(AxisAction.Up, "Button8"), PB(AxisAction.Up, "Button7", -1f),
                         PB(AxisAction.Right, "Button6"), PB(AxisAction.Right, "Button5", -1f),
-                        PB(ButtonAction.ToggleFA, "Button9"), PB(ButtonAction.ThrottleZero, "Button11"), PB(ButtonAction.ToggleFreeCam, "Button12"),
+                        PB(ButtonAction.ToggleCA, "Button9"), PB(ButtonAction.ThrottleZero, "Button11"), PB(ButtonAction.ToggleFreeCam, "Button12"),
                     },
                 },
                 new BindingSet { Name = "HOSAS A" },
@@ -119,7 +119,7 @@ public sealed class BindingsFile
                     Name = "Keyboard extras",
                     Bindings =
                     {
-                        new Binding { Action = ButtonAction.ToggleFA, Device = "Keyboard", Input = "Numpad0", Deadzone = 0 },
+                        new Binding { Action = ButtonAction.ToggleCA, Device = "Keyboard", Input = "Numpad0", Deadzone = 0 },
                         new Binding { Action = ButtonAction.ToggleFreeCam, Device = "Keyboard", Input = "Numpad5", Deadzone = 0 },
                         new Binding { Action = ButtonAction.TeleportToPlanet, Device = "Keyboard", Input = "Numpad9", Deadzone = 0 },
                         new Binding { Action = ButtonAction.ToggleRotationAssist, Device = "Keyboard", Input = "Shift+Z", Deadzone = 0 },

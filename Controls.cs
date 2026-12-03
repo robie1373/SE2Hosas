@@ -70,7 +70,7 @@ public static class Controls
         if (save) { t.Save(TuningPath); _tuningStamp = Stamp(TuningPath); }
     }
 
-    // ---- flight assist ---------------------------------------------------------------------
+    // ---- computer assist (CA) --------------------------------------------------------------
     // Translation assist IS the game's inertia dampeners (Z, shown on the vanilla HUD). Rotation
     // assist follows the dampeners whenever they change, and can be flipped on its own
     // (ToggleRotationAssist, default Shift+Z).
@@ -83,14 +83,14 @@ public static class Controls
     public static volatile TranslationAssist Translation = TranslationAssist.Full;
     public static bool Dampeners => Translation == TranslationAssist.Full;
     public static volatile bool RotationAssist = true;
-    /// <summary>Raised (on the input/web thread) when the player asks to toggle FA; the game side presses the game's own dampener toggle.</summary>
+    /// <summary>Raised (on the input/web thread) when the player asks to toggle CA; the game side presses the game's own dampener toggle.</summary>
     public static event Action? ToggleDampenersRequested;
     /// <summary>"Target-based" or "Angular": the cockpit's gyro mode, as last seen by the physics hook.</summary>
     public static volatile string GyroMode = "";
 
-    public static void ToggleFlightAssist()
+    public static void ToggleComputerAssist()
     {
-        if (ToggleDampenersRequested == null) Note("FA toggle ignored: not seated.");
+        if (ToggleDampenersRequested == null) Note("CA toggle ignored: not seated.");
         ToggleDampenersRequested?.Invoke();
     }
 
@@ -105,7 +105,7 @@ public static class Controls
             if (cur == TranslationAssist.Full) return;
             Translation = TranslationAssist.Full;
             RotationAssist = true;
-            Note("Dampeners ON: flight assist ON (translation + rotation)");
+            Note("Dampeners ON: computer assist ON (translation + rotation)");
         }
         else if (cur == TranslationAssist.Full)
         {
@@ -113,7 +113,7 @@ public static class Controls
             Translation = hold ? TranslationAssist.AltitudeHold : TranslationAssist.Off;
             RotationAssist = false;
             Note(hold ? "Dampeners stage 2: altitude hold (vertical speed held, forward/lateral Newtonian), rotation assist OFF"
-                      : "Dampeners OFF: flight assist OFF (translation + rotation)");
+                      : "Dampeners OFF: computer assist OFF (translation + rotation)");
         }
     }
 
@@ -180,7 +180,7 @@ public static class Controls
         var tuning = Tuning;
         var cmd = bindings.Evaluate(snap);
 
-        if (Pressed(bindings, snap, ButtonAction.ToggleFA)) ToggleFlightAssist();
+        if (Pressed(bindings, snap, ButtonAction.ToggleCA)) ToggleComputerAssist();
         if (Pressed(bindings, snap, ButtonAction.ToggleRotationAssist)) ToggleRotationAssist();
         if (Pressed(bindings, snap, ButtonAction.ThrottleZero)) _throttle = 0;
         if (Pressed(bindings, snap, ButtonAction.ToggleFreeCam)) ToggleFreeCam();

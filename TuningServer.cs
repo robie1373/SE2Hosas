@@ -8,7 +8,7 @@ namespace SE2Hosas;
 
 /// <summary>
 /// Tiny local web page for live tuning while flying: http://localhost:8742/ (next free port if taken).
-/// Shows every controller and its live axes/buttons, the merged commands, FA state and ship
+/// Shows every controller and its live axes/buttons, the merged commands, CA state and ship
 /// telemetry, and lets you edit every Tuning value. Localhost only.
 /// </summary>
 public static class TuningServer
@@ -74,7 +74,7 @@ public static class TuningServer
                 body = "{}"; break;
             case "/save": Controls.SetTuning(Controls.Tuning, save: true); body = "{}"; break;
             case "/defaults": Controls.SetTuning(new Tuning(), save: false); body = "{}"; break;
-            case "/toggleFA": Controls.ToggleFlightAssist(); body = "{}"; break;
+            case "/toggleCA": Controls.ToggleComputerAssist(); body = "{}"; break;
             case "/toggleCam": Controls.ToggleFreeCam(); body = "{}"; break;
             case "/toggleRot": Controls.ToggleRotationAssist(); body = "{}"; break;
             default: body = Page; type = "text/html; charset=utf-8"; break;
@@ -95,8 +95,8 @@ public static class TuningServer
         var t = Controls.Tuning;
         var obj = new
         {
-            fa = Controls.Dampeners,
-            faLabel = Controls.TranslationLabel,
+            ca = Controls.Dampeners,
+            caLabel = Controls.TranslationLabel,
             rot = Controls.RotationAssist,
             gyroMode = Controls.GyroMode,
             freeCam = Controls.FreeCam,
@@ -128,13 +128,13 @@ section{background:#1b2027;border-radius:8px;padding:12px}
 .num{width:44px;text-align:right;font-variant-numeric:tabular-nums;color:#889}
 input[type=number]{width:90px;background:#0e1115;color:#dde;border:1px solid #334;border-radius:4px;padding:2px 4px}
 button{background:#2d6cdf;color:#fff;border:0;border-radius:5px;padding:6px 12px;margin:4px 4px 0 0;cursor:pointer}
-button.alt{background:#39414d}.fa{font-size:22px;font-weight:700}.on{color:#5f5}.off{color:#fa5}
-.help{margin:-2px 0 6px 198px;font-size:11px}.note{background:#3a3220;color:#fd9;border-radius:6px;padding:8px;margin:8px 0;font-size:13px;display:none}.fa{font-size:16px}.dev{margin-bottom:10px}.dev small{color:#778}.pressed{color:#fd6;min-height:1em}.muted{color:#778;font-size:12px}
+button.alt{background:#39414d}.assist{font-size:22px;font-weight:700}.on{color:#5f5}.off{color:#fa5}
+.help{margin:-2px 0 6px 198px;font-size:11px}.note{background:#3a3220;color:#fd9;border-radius:6px;padding:8px;margin:8px 0;font-size:13px;display:none}.assist{font-size:16px}.dev{margin-bottom:10px}.dev small{color:#778}.pressed{color:#fd6;min-height:1em}.muted{color:#778;font-size:12px}
 </style></head><body>
 <h1>SE2 HOSAS: live tuning</h1>
 <section><h2>Flight</h2>
-<div class="row"><span class="fa" id="fa"></span><button onclick="fetch('/toggleFA')" title="Presses the game's dampener toggle (Z). Rotation assist follows it.">Toggle FA (Z)</button></div>
-<div class="row"><span class="fa" id="rot"></span><button class="alt" onclick="fetch('/toggleRot')" title="Rotational dampening on its own (Shift+Z).">Toggle rotation (Shift+Z)</button><button class="alt" onclick="fetch('/toggleCam')" id="cam">Camera</button></div>
+<div class="row"><span class="assist" id="ca"></span><button onclick="fetch('/toggleCA')" title="Presses the game's dampener toggle (Z). Rotation assist follows it.">Toggle CA (Z)</button></div>
+<div class="row"><span class="assist" id="rot"></span><button class="alt" onclick="fetch('/toggleRot')" title="Rotational dampening on its own (Shift+Z).">Toggle rotation (Shift+Z)</button><button class="alt" onclick="fetch('/toggleCam')" id="cam">Camera</button></div>
 <div id="gyro" class="note"></div>
 <div id="ship" class="muted"></div><div id="focus" class="muted"></div>
 <h2 style="margin-top:12px">This ship as built</h2><div id="caps" class="muted"></div>
@@ -155,12 +155,12 @@ function buildTune(t){const d=document.getElementById('tune');d.innerHTML='';for
  r.title=f.help||'';const i=el('input');if(f.kind==='bool'){i.type='checkbox';i.checked=f.value;i.onchange=()=>fetch(`/set?k=${f.name}&v=${i.checked}`)}
  else{i.type='number';i.step='any';i.value=f.value;i.onchange=()=>fetch(`/set?k=${f.name}&v=${i.value}`)}i.id='t_'+f.name;r.append(i);d.append(r);if(f.help)d.append(el('div','muted help',f.help))}built=true}
 async function tick(){try{const s=await (await fetch('/state')).json();
- const fa=document.getElementById('fa');fa.textContent='Translation assist (dampeners) '+s.faLabel;fa.className='fa '+(s.fa?'on':'off');
- const ro=document.getElementById('rot');ro.textContent='Rotation assist '+(s.rot?'ON':'OFF');ro.className='fa '+(s.rot?'on':'off');
+ const ca=document.getElementById('ca');ca.textContent='Translation assist (dampeners) '+s.caLabel;ca.className='assist '+(s.ca?'on':'off');
+ const ro=document.getElementById('rot');ro.textContent='Rotation assist '+(s.rot?'ON':'OFF');ro.className='assist '+(s.rot?'on':'off');
  const gy=document.getElementById('gyro');gy.style.display=s.gyroMode==='Target-based'?'block':'none';
  gy.textContent="This cockpit uses Target-based gyro. In this plugin your sticks still command turning directly (rate), the same as in Angular mode; the target reticle no longer steers the ship. Effects: the 3rd-person camera follows the ship (free cam toggles the old world-fixed camera, where the mouse orbits without steering), and mouse movement is turned into a turn request (strength: MouseTurnGain). To switch the cockpit to Angular gyro mode, change the cockpit block's target-based gyro setting in its control panel (K menu, select the cockpit).";
  document.getElementById('cam').textContent='Camera: '+(s.freeCam?'FREE':'FOLLOWS SHIP');
- const caps=document.getElementById('caps');caps.innerHTML='';if(s.ship.Piloting){for(const t of [`Linear accel: ${s.ship.Accel}`,`Turn accel: ${s.ship.TurnAccel}`,`FA-on top turn rate: ${s.ship.TurnRateMax}`,`Game limits: speed ${s.ship.SpeedLimit.toFixed(0)} m/s · turn ${s.ship.AngularLimit.toFixed(2)} rad/s`])caps.append(el('div',null,t))}
+ const caps=document.getElementById('caps');caps.innerHTML='';if(s.ship.Piloting){for(const t of [`Linear accel: ${s.ship.Accel}`,`Turn accel: ${s.ship.TurnAccel}`,`CA-on top turn rate: ${s.ship.TurnRateMax}`,`Game limits: speed ${s.ship.SpeedLimit.toFixed(0)} m/s · turn ${s.ship.AngularLimit.toFixed(2)} rad/s`])caps.append(el('div',null,t))}
  const sh=s.ship;document.getElementById('ship').textContent=sh.Piloting?`Speed ${sh.Speed.toFixed(1)} m/s · turn ${sh.AngularSpeed.toFixed(2)} rad/s · mass ${(sh.Mass/1000).toFixed(1)} t · gravity ${sh.Gravity.toFixed(2)} m/s² · gyro ${sh.MaxTorque.toFixed(0)} N·m · force ${sh.Force}`:'Not piloting a ship (sit in a cockpit).';
  document.getElementById('focus').textContent=s.focused?'':'Game window not focused: keyboard binds paused (controllers still work).';
  const c=document.getElementById('cmds');c.innerHTML='';for(const [k,v] of Object.entries(s.commands))c.append(bar(k,v));if(s.throttle)c.append(bar('Throttle (held)',s.throttle));

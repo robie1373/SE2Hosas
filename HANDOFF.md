@@ -9,7 +9,7 @@ Builds clean against SE2 4.0.0.3169 (Steam). Loads with 3 features ON (11 hooks)
 Verified in game (8BitDo Ultimate 2C in Nintendo/"Pro Controller" mode, "Red Ship" in the
 "HOSAS Dev World", space):
 - Pairing client/server grid, thrust + gyro + rotation hooks live.
-- FA-on/FA-off feel; ship-as-built numbers update live as thrusters/gyros toggle.
+- CA-on/CA-off (Computer Assist) feel; ship-as-built numbers update live as thrusters/gyros toggle.
 - Z toggles translation assist (vanilla dampeners), Shift+Z toggles rotation assist.
 - Mouse chase steering (indicator can wander, ship chases) felt better.
 

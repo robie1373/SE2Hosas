@@ -1,7 +1,8 @@
 # SE2Hosas
 
-Fly ships in **Space Engineers 2** with a gamepad, HOSAS, HOTAS or HOSTAS, using a
-flight-assist model (FA-on) or full Newtonian flight (FA-off).
+Fly ships in **Space Engineers 2** with a gamepad, HOSAS, HOTAS or HOSTAS. With **Computer Assist
+(CA)** on, the ship's flight computer turns your stick into a target velocity and turn rate; with
+it off, you fly fully Newtonian.
 
 Space Engineers 2 only supports keyboard and mouse. SE2Hosas is a game plugin that reads Xbox-style
 pads and DirectInput sticks, throttles, pedals and wheels, and flies the ship you're sitting in with
@@ -17,7 +18,7 @@ the ship's own thrusters and gyros. Keyboard and mouse keep working alongside yo
 - [Before you run it](#before-you-run-it)
 - [Install and run](#install-and-run)
 - [Default controls](#default-controls)
-- [Flight assist](#flight-assist)
+- [Computer Assist (CA)](#computer-assist-ca)
 - [Binding a HOSAS, HOTAS or other stick](#binding-a-hosas-hotas-or-other-stick)
 - [Live tuning page](#live-tuning-page)
 - [Troubleshooting](#troubleshooting)
@@ -32,9 +33,9 @@ the ship's own thrusters and gyros. Keyboard and mouse keep working alongside yo
 - **Any controller**: Xbox-style pads (XInput) plus any DirectInput device: sticks, throttles,
   pedals, wheels, and Nintendo-mode pads such as the 8BitDo Ultimate 2C. Use several at once;
   their inputs are merged.
-- **FA-on** (default): the stick asks for a velocity and a turn rate, and the ship's real thrusters
+- **CA-on** (Computer Assist, default): the stick asks for a velocity and a turn rate, and the ship's real thrusters
   and gyros get it there. Let go and the ship stops. Holds altitude in gravity.
-- **FA-off**: Newtonian. The stick is raw thrust and torque; nothing damps; momentum is yours.
+- **CA-off**: Newtonian. The stick is raw thrust and torque; nothing damps; momentum is yours.
 - **Two-stage dampeners in gravity**, SE1-style: on → altitude hold → off.
 - **Ship as built**: turn rates and acceleration come from the grid's actual gyros, thrusters and
   mass, and update live as blocks are added, damaged or switched off.
@@ -76,8 +77,8 @@ controller flight needs on top.
 
 ### Adds
 
-- **FA-on / FA-off flight model**: FA-on turns stick deflection
-  into a target velocity and turn rate; FA-off is fully Newtonian, in rotation as well as
+- **Computer Assist (CA) flight model**: CA-on turns stick deflection
+  into a target velocity and turn rate; CA-off is fully Newtonian, in rotation as well as
   translation.
 - **Rotation assist as its own switch** (Shift+Z), so you can drift and rotate freely with
   translation assist still on, or the other way round.
@@ -138,7 +139,7 @@ The plugin adds controller bindings on top of the game's own keyboard and mouse 
 | Right stick X | Roll |
 | RT / LT | Up / down |
 | RB / LB | Strafe right / left |
-| View (Back) | Toggle flight assist (same as Z) |
+| View (Back) | Toggle computer assist (same as Z) |
 | Left stick click | Throttle to zero (only with `IncrementalThrottle` on) |
 | Right stick click | Camera: follow ship / free |
 
@@ -148,16 +149,19 @@ An equivalent set for an **8BitDo pad in Nintendo ("Pro Controller") mode** is i
 
 | Key | Action |
 |---|---|
-| Z | Dampeners / flight assist (the game's own key; see [Flight assist](#flight-assist)) |
+| Z | Dampeners / computer assist (the game's own key; see [Computer Assist](#computer-assist-ca)) |
 | Shift+Z | Toggle rotation assist on its own |
-| Numpad 0 | Toggle flight assist (same as Z) |
+| Numpad 0 | Toggle computer assist (same as Z) |
 | Numpad 5 | Camera: follow ship / free (world-fixed) |
 | Numpad 9 | Dev aid: drop the ship 2 km above the nearest planet's highest hills |
 
 HOSAS and HOTAS have no defaults, because every stick is different: see
 [Binding a HOSAS, HOTAS or other stick](#binding-a-hosas-hotas-or-other-stick).
 
-## Flight assist
+## Computer Assist (CA)
+
+Computer Assist (CA) is the ship's flight computer flying for you. It has two halves, translation
+assist and rotation assist.
 
 Translation assist **is** the game's inertia dampeners: Z toggles it and the vanilla HUD icon
 shows it. Rotation assist follows the dampeners whenever they change, and **Shift+Z** flips it on
@@ -165,9 +169,9 @@ its own.
 
 | Dampeners | Stick asks for | When you let go |
 |---|---|---|
-| **ON** (FA-on) | a velocity and a turn rate | the ship stops moving and turning; holds altitude in gravity |
+| **ON** (CA-on) | a velocity and a turn rate | the ship stops moving and turning; holds altitude in gravity |
 | **ALT HOLD** (gravity only) | thrust forward/sideways, a vertical speed | vertical speed relative to the planet is held; everything else drifts |
-| **OFF** (FA-off) | raw thrust and torque | nothing changes: momentum is yours |
+| **OFF** (CA-off) | raw thrust and torque | nothing changes: momentum is yours |
 
 In gravity, Z steps **ON → ALT HOLD → OFF → ON**. In space it's simply **ON ↔ OFF**. Set
 `TwoStageDampeners` to off on the tuning page to skip ALT HOLD everywhere.
@@ -205,7 +209,7 @@ A binding names an **action**, the **device** and the **input**:
     { "Action": "Forward", "Device": "Left stick name",  "Input": "Y", "Invert": true },
     { "Action": "Right",   "Device": "Left stick name",  "Input": "X" },
     { "Action": "Up",      "Device": "Left stick name",  "Input": "RZ" },
-    { "Action": "ToggleFA", "Device": "Left stick name", "Input": "Button1" }
+    { "Action": "ToggleCA", "Device": "Left stick name", "Input": "Button1" }
   ]
 }
 ```
@@ -218,7 +222,7 @@ Replace the device names with the ones the tuning page shows. A part of the name
 | Kind | Actions |
 |---|---|
 | Axes | `Forward`, `Right`, `Up`, `Pitch`, `Yaw`, `Roll` (positive = forward, right, up, nose up, nose right, right wing down) |
-| Buttons | `ToggleFA`, `ToggleRotationAssist`, `ToggleFreeCam`, `ThrottleZero`, `TeleportToPlanet` |
+| Buttons | `ToggleCA`, `ToggleRotationAssist`, `ToggleFreeCam`, `ThrottleZero`, `TeleportToPlanet` |
 
 A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and holding it means
 "down".
@@ -248,7 +252,7 @@ While the game is running, <http://localhost:8742/> (or the next free port up to
 
 - every controller with its live axes and buttons
 - the merged flight commands
-- flight-assist, rotation-assist and camera state, with buttons to toggle them
+- computer-assist, rotation-assist and camera state, with buttons to toggle them
 - ship telemetry: mass, thrust, torque, speed and turn limits, acceleration
 - every tuning value, editable while you fly
 
@@ -260,8 +264,8 @@ are multipliers on what the ship can do as built (`1` = exactly as designed). A 
 | `Enabled` | Master switch. Off = vanilla flight | on |
 | `ThrustAuthority` / `TorqueAuthority` | Share of the ship's thrusters / gyro torque the controls may use | `1` |
 | `PitchAuthority`, `YawAuthority`, `RollAuthority` | Per-axis share of gyro torque | `1` |
-| `SpeedLimitScale` | FA-on top speed, as a multiplier on the game's speed limit | `1` |
-| `TurnRampTime` | FA-on top turn rate = what the gyros reach in this many seconds | `1` |
+| `SpeedLimitScale` | CA-on top speed, as a multiplier on the game's speed limit | `1` |
+| `TurnRampTime` | CA-on top turn rate = what the gyros reach in this many seconds | `1` |
 | `IncrementalThrottle` | Forward stick moves a throttle that stays put, instead of springing back | off |
 | `TwoStageDampeners` | ON → ALT HOLD → OFF in gravity; off = plain on/off | on |
 | `MouseMaxAngle` | How far (degrees) the mouse aim indicator can lead the nose | `30` |
@@ -326,7 +330,7 @@ Project layout:
 | Path | What's there |
 |---|---|
 | `HosasPlugin.cs` | Plugin entry point |
-| `Controls.cs` | Glue: bindings → commands, button presses, flight-assist state, hot reload |
+| `Controls.cs` | Glue: bindings → commands, button presses, computer-assist state, hot reload |
 | `Input/` | Device polling (XInput, DirectInput, keyboard) and bindings |
 | `Flight/` | The flight model and tuning values |
 | `Game/` | Harmony hooks into the game and the per-ship controller |

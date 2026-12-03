@@ -25,7 +25,7 @@ internal static class Hooks
             f.Prefix(typeof(CockpitInputHandlerComponent), "ToggleDampeners", typeof(ShipControl), nameof(ShipControl.DampenersPrefix));
         });
 
-        Flight = Feature.Define("Controller flight model (FA on/off)", f =>
+        Flight = Feature.Define("Controller flight model (CA on/off)", f =>
         {
             f.Prefix(typeof(ThrustComponent), "ComputeThrust", typeof(ShipControl), nameof(ShipControl.ThrustPrefix));
             f.Postfix(typeof(ThrustComponent), "ComputeThrust", typeof(ShipControl), nameof(ShipControl.ThrustPostfix));

@@ -336,22 +336,42 @@ Project layout:
 
 ## Roadmap
 
-**Next**
+Planned features, grouped by theme (not in priority order).
 
+### Configuration
+
+- **In-game configuration GUI** to replace the external browser page: bindings for every axis and
+  button (keyboard, mouse, pads, two HOSAS sets), all tuning values, a live axis monitor, and
+  backup / export / import.
 - **Default HOSAS binding sets**, built and tested on real hardware.
+
+### Controllers
+
+- **Steering wheel and pedals** (Logitech, Thrustmaster, Fanatec and other DirectInput wheels).
+  The input side should mostly work already: wheels and pedals are ordinary DirectInput axes, and
+  `Range: "Unit"` and `Invert` handle pedals that read 0..1 or backwards. What's left is deciding
+  how a wheel and two or three pedals map onto six degrees of freedom:
+  - rovers: wheel = steering, throttle and brake pedals, clutch free to bind (handbrake, say)
+  - ships: a "freighter helm" for big haulers, with the wheel on yaw or roll (player's choice),
+    throttle = forward thrust, brake = reverse thrust or braking, clutch = vertical or a modifier
+  - whether pedals can be combined into one axis, and how a modifier pedal switches what the
+    wheel does
+- **Tank-style controls for rovers**: twin sticks or twin pedals, each side driving its own side's
+  wheels or tracks.
+
+### Atmospheric flight
+
+- **Atmospheric flight model**: drag and lift scaled by air density (none in vacuum, thin in low
+  gravity, thick at 1 g and above).
+- **Control and lift surfaces**. Two possible routes, still to be decided:
+  - new blocks (wings, ailerons, elevators, rudders) with their own aerodynamic characteristics
+  - a paint-gun style tool that marks existing blocks as lift or control surfaces, so any hull can
+    become an aircraft
+
+### Flight and HUD
+
 - **Velocity HUD**: signed velocity relative to the locked target, else the thing under the
   reticle, else the planet you're in the gravity of, else world origin.
-- **In-game bindings screen**: remap every axis and button for keyboard, mouse and two HOSAS sets,
-  backup / export / import, and a live axis monitor.
-
-**Later**
-
-- **Atmospheric flight**: drag, lift and control surfaces, scaled by air density (none in vacuum,
-  thin in low gravity, thick at 1 g and above).
-- **Ground vehicles**: joystick driving, and tank-style twin stick / twin pedals (each side drives
-  one side's wheels or tracks).
-- **Steering wheel and pedals**: for rovers, and a "freighter helm" for big ships (wheel = yaw or
-  roll, throttle pedal = forward thrust, brake = reverse).
 - **Per-grid gyro and thruster power controls**, until SE2 adds its own.
 
 The working list is in [TODO.md](TODO.md). Ideas welcome: see below.

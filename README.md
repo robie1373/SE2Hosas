@@ -65,7 +65,6 @@ controller flight needs on top.
   indicator.
 - **The vanilla third-person camera** still follows the ship's aim.
 - **K-menu thrust overrides** still work (added on top of the flight model).
-- **Other ships are left alone**: only the one you are piloting is affected.
 - `Enabled` off on the tuning page gives you vanilla flight back without restarting.
 
 ### Brings back from Space Engineers 1
@@ -291,7 +290,6 @@ Logs:
 ## Known limits
 
 - Prototype: single player only.
-- Only the ship you are piloting is affected.
 - While you pilot, the plugin owns rotation: in target-orientation cockpits the mouse indicator
   becomes a turn request instead of driving the gyros directly.
 - SE2 has no per-grid gyro or thruster power sliders yet; the tuning page's authority multipliers

@@ -4,7 +4,16 @@ Question: is building the config / binding UI inside the game a bad idea? Answer
 the decompiled game code (not yet tried in game). Cache:
 `%LOCALAPPDATA%\prototype-engineers\api-cache\4.0.0.3169\decompiled\`.
 
-## Verdict: yellow-green (go, after one small proof screen)
+## Result (2026-12-03): proof test PASSED in game
+
+Our own page (Game\ControllerSettingsScreen.cs, Numpad 8) opened via
+`SharedUIComponent.CreateScreen<T>(vm, showCursor: true)`; the game blocked flight and mouse look,
+showed the cursor, the TextBox search worked, Escape closed it. The game's controls list rendered
+with categories, names, keys and ids. `Game:TerminalScreen` on a stick button opened the terminal
+through `GameInputProcessorComponent.Hold/Release`. Decision: our own page (opened from the pause
+menu later), not columns on the game's Controls page. Unknowns 1-3 below are answered.
+
+## Verdict before the test: yellow-green (go, after one small proof screen)
 
 Nothing found that makes it a bad idea. The game has a real screen system that does the hard part
 (blocking flight and mouse look while a menu is open) for any screen built its way. Three things

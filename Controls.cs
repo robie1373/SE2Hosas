@@ -150,6 +150,12 @@ public static class Controls
     /// <summary>The plugin flies the ship: switched on, and (unless RequireController is off) a bound controller is connected. Otherwise vanilla flight.</summary>
     public static bool Active => Tuning.Enabled && (ControllerConnected || !Tuning.RequireController);
 
+    /// <summary>The in-game controller settings page is open (set by Game\ControllerSettingsScreen).</summary>
+    public static volatile bool SettingsPageOpen;
+
+    /// <summary>A game screen is blocking gameplay input (set by Game\MenuBlocking, UI thread).</summary>
+    public static volatile bool GameMenuOpen;
+
     // ---- config files (ConfigStore: %APPDATA%\SpaceEngineers2\Hosas, every write versioned) ---
 
     private static readonly object _configLock = new();
@@ -266,7 +272,7 @@ public static class Controls
     {
         lock (_configLock)
         {
-            string? path = ConfigStore.ResolveHistoryFile(rel);
+            string? path = ConfigStore.ResolveHistoryFile(Bindings, rel);
             if (path == null) return "unknown file";
             if (VersionedFile.Restore(path, entry) is string err) return err;
             Reload($"Restored {rel} to {entry}");
@@ -299,7 +305,12 @@ public static class Controls
 
         // Edges are tracked every poll, but actions only fire while the plugin flies: with no
         // controller the plugin is completely passive (vanilla keyboard and mouse).
-        bool active = Active;
+        // While a game menu (or our settings page) blocks gameplay input the game ignores its own
+        // controls; ours must too: sticks don't fly and the plugin's buttons don't fire.
+        bool pageOpen = SettingsPageOpen;
+        bool paused = pageOpen || GameMenuOpen;
+        if (paused) cmd = default;
+        bool active = Active && !paused;
         if (Pressed(bindings, snap, ButtonAction.ToggleCA) && active) ToggleComputerAssist();
         if (Pressed(bindings, snap, ButtonAction.ToggleRotationAssist) && active) ToggleRotationAssist();
         if (Pressed(bindings, snap, ButtonAction.ThrottleZero) && active) _throttle = 0;
@@ -307,6 +318,11 @@ public static class Controls
         if (Pressed(bindings, snap, ButtonAction.ToggleCameraMode) && active) ToggleCameraModeRequested?.Invoke();
         if (Pressed(bindings, snap, ButtonAction.TeleportToPlanet) && active) RequestTeleport();
         if (Pressed(bindings, snap, ButtonAction.NextDeviceSet) && active) NextDeviceSet();
+        // Settings are reachable even while passive (no controller): it's where you'd fix that.
+        if (Pressed(bindings, snap, ButtonAction.OpenControllerSettings) && !paused) OpenControllerSettingsRequested?.Invoke();
+        // Game:<action> buttons go through the game's own input system, which already respects its
+        // menus (and lets a menu's own key close it), so only our page pauses them.
+        UpdateGameActions(bindings, snap, Active && !pageOpen);
 
         long now = Environment.TickCount64;
         float dt = _lastTicks == 0 ? 0 : Math.Min(0.1f, (now - _lastTicks) / 1000f);
@@ -322,6 +338,31 @@ public static class Controls
         else _throttle = 0;
 
         State = new ControlState { Commands = cmd, Throttle = throttle };
+    }
+
+    /// <summary>Raised on the input thread when the settings-page button is pressed.</summary>
+    public static event Action? OpenControllerSettingsRequested;
+    /// <summary>Raised on the input thread: a bound game action (internal name) goes down (true) or up (false).</summary>
+    public static event Action<string, bool>? GameActionChanged;
+    private static readonly HashSet<string> _gameDown = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>"Game:..." bindings: held while the button is held, only while the plugin flies. Anything
+    /// we hold is released when its button lets go, its binding goes away or the plugin goes passive.</summary>
+    private static void UpdateGameActions(BindingConfig b, InputSnapshot snap, bool active)
+    {
+        foreach (var a in b.GameActions)
+        {
+            string name = GameAction.Name(a);
+            bool want = active && b.IsHeld(snap, a);
+            if (want && _gameDown.Add(name)) GameActionChanged?.Invoke(name, true);
+            else if (!want && _gameDown.Remove(name)) GameActionChanged?.Invoke(name, false);
+        }
+        if (_gameDown.Count > 0)
+            foreach (var name in _gameDown.Where(n => !b.GameActions.Any(a => GameAction.Name(a).Equals(n, StringComparison.OrdinalIgnoreCase))).ToList())
+            {
+                _gameDown.Remove(name);
+                GameActionChanged?.Invoke(name, false);
+            }
     }
 
     private static bool Pressed(BindingConfig b, InputSnapshot snap, string action)

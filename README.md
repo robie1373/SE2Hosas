@@ -185,6 +185,7 @@ you plug it in or switch back on the tuning page.
 | Z | Dampeners / computer assist (the game's own key; see [Computer Assist](#computer-assist-ca)) |
 | Shift+Z | Toggle rotation assist on its own |
 | Numpad 5 | Center view (mouse look back on the nose) |
+| Numpad 8 | Open the in-game controller settings page (test, read-only; works even with no controller; Escape closes it). Rebind by giving `OpenControllerSettings` a binding |
 | Numpad 9 | Dev aid: drop the ship 2 km above the nearest planet's highest hills (uses the game's admin teleport; not yet verified in every setup) |
 
 The plugin only adds keys for things the game has no key for. Game controls (Z, V, ...) stay on
@@ -228,9 +229,23 @@ one dropped USB read doesn't hand the ship over), the plugin parks the aim point
 half a second so the ship doesn't swing, then lets go. Plug the controller back in and the plugin
 takes over again.
 
-**Game keys on the controller**: the goal is that every game control you can bind to a key can
-also be bound to a controller button. So far: `ToggleCA` (Z, dampeners) and `ToggleCameraMode` (V,
-first/third person); the rest is on the [roadmap](#roadmap).
+**Menus pause the plugin** (verified): while a game screen that blocks gameplay input is open (the G
+terminal, the pause menu, a dialog, the controller settings page), the sticks stop flying the ship
+and the plugin's own buttons (computer assist, camera, CenterView, teleport...) do nothing, just as
+the game ignores its own keys there. `Game:` buttons still reach the game, which decides for itself
+what a menu lets through (a menu's own key still closes it).
+
+**Game keys on the controller** (being tested): any game control you can bind to a key can also be
+bound to a controller button, with `"Action": "Game:<action id>"`. Find the id on the in-game
+controller settings page (Numpad 8, column "Action id"). The button acts like holding the key:
+held while you hold it. The game only presses actions that have a key in its own Settings >
+Controls, and only where that key would work (a ship control does nothing on foot). `ToggleCA`
+(Z) and `ToggleCameraMode` (V) keep their own built-in actions.
+
+**In-game controller settings page** (test, read-only): Numpad 8 opens a full-screen page listing
+the game's controls by category with their keys and your active device set's two controller
+bindings, plus a search box. While it's open the ship ignores the sticks; Escape closes it. Editing bindings there, and a button in the pause menu, come next. Keyboard and mouse keys stay
+on the game's own Settings > Controls page.
 
 ## Binding a HOSAS, HOTAS or other stick
 
@@ -302,7 +317,8 @@ change when you move the stick to another port.
 | Kind | Actions |
 |---|---|
 | Axes | `Forward`, `Right`, `Up`, `Pitch`, `Yaw`, `Roll` (positive = forward, right, up, nose up, nose right, right wing down) |
-| Buttons | `ToggleCA`, `ToggleRotationAssist`, `CenterView`, `ToggleCameraMode`, `NextDeviceSet`, `ThrottleZero`, `TeleportToPlanet` |
+| Buttons | `ToggleCA`, `ToggleRotationAssist`, `CenterView`, `ToggleCameraMode`, `NextDeviceSet`, `ThrottleZero`, `TeleportToPlanet`, `OpenControllerSettings` |
+| Game controls | `Game:<action id>`: any game control, ids on the in-game controller settings page (see [Computer Assist](#computer-assist-ca), "Game keys on the controller") |
 
 A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and holding it means
 "down".
@@ -352,8 +368,12 @@ the name, for example `history\devicesets\xbox-pad\20261203-141502-317_saved-tun
 is ever deleted or overwritten without a copy, and restoring an old version is itself a new
 version, so a restore can be undone too.
 
-To go back, use **History** on the tuning page (pick the file and the version, then Restore), or
-copy a file out of `history\` by hand.
+To go back, use **History and restore** on the tuning page: pick a file under **Files which can be
+restored**, pick a version under **Version of File Selected Above to Restore**, then Restore. The
+page only offers the files in use right now (`bindings.json`, `settings.json` and the active
+device set's file), plus any device set that won't parse, marked "(unreadable)", so you can repair
+it. To restore a different device set, switch to it first. Every set's history stays in
+`history\` either way, and you can always copy a file out of there by hand.
 
 > **You have to clean up `history\` yourself for now.** The plugin never deletes anything, so the
 > folder grows a little with every change (each copy is a few kB). Delete old copies whenever you
@@ -374,7 +394,7 @@ While the game is running, <http://localhost:8742/> (or the next free port up to
 - ship telemetry: mass, thrust, torque, speed and turn limits, acceleration
 - every tuning value, editable while you fly, in two coloured groups: **Global** (green, saved to
   `settings.json`) and the **active device set's** own values (amber, saved to that set's file)
-- **History**: every saved version of every config file, with Restore (see
+- **History and restore**: every saved version of the config files in use, with Restore (see
   [Every version is kept](#every-version-is-kept), including the cleanup warning)
 
 Changes apply instantly; **Save tuning** writes both groups (keeping a copy of each file's old

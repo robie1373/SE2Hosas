@@ -78,7 +78,7 @@ public static class TuningServer
             case "/toggleRot" when req.HttpMethod == "POST": Controls.ToggleRotationAssist(); body = "{}"; break;
             case "/history":
             {
-                string? file = ConfigStore.ResolveHistoryFile(req.QueryString["file"] ?? "");
+                string? file = ConfigStore.ResolveHistoryFile(Controls.Bindings, req.QueryString["file"] ?? "");
                 body = JsonSerializer.Serialize(file == null ? new List<object>() : VersionedFile.List(file).Select(e => (object)new { e.Name, time = e.Time.ToString("yyyy-MM-dd HH:mm:ss"), e.Reason }).ToList());
                 break;
             }
@@ -112,7 +112,7 @@ public static class TuningServer
             activeId = b.ActiveId,
             activeName = b.Active?.Name ?? "",
             problems = Controls.Problems,
-            historyFiles = ConfigStore.HistoryFiles(),
+            historyFiles = ConfigStore.HistoryFiles(b).Select(h => new { file = h.File, unreadable = h.Unreadable }),
             configStamp = ConfigStore.Signature(),
             flying = Controls.Active,
             ca = Controls.Dampeners,
@@ -174,8 +174,8 @@ button.alt{background:#39414d}.assist{font-size:22px;font-weight:700}.on{color:#
 <div class="grp perset"><h3 id="setTitle"></h3><div id="tuneD"></div></div>
 <h2 style="margin-top:16px">History and restore</h2>
 <p class="warn">Every change the plugin makes to a bindings or settings file, and every hand edit it notices, is kept as a version you can restore. Nothing is ever deleted: the history folder grows until you clean it up yourself (a "keep last N" setting is planned). Restoring is itself a new version, so it can be undone.</p>
-<div class="row"><label for="hfile">File</label><select id="hfile" onchange="loadHistory()"></select></div>
-<div class="row"><label for="hver">Version</label><select id="hver" style="max-width:380px"></select><button class="alt" onclick="restore()">Restore</button></div>
+<div class="row"><label for="hfile">Files which can be restored</label><select id="hfile" onchange="loadHistory()"></select></div>
+<div class="row"><label for="hver">Version of File Selected Above to Restore</label><select id="hver" style="max-width:380px"></select><button class="alt" onclick="restore()">Restore</button></div>
 <p class="muted" id="files"></p></section>
 <script>
 let built=false;
@@ -211,7 +211,7 @@ async function tick(){try{const s=await (await fetch('/state')).json();
  document.getElementById('problems').textContent=s.problems.join('\n');
  document.getElementById('setTitle').innerHTML='';document.getElementById('setTitle').append(s.activeName||'(no device set)',' ',el('span','muted',`devicesets/${s.activeId}.json`));
  if(builtFor!==s.activeId){built=false;builtFor=s.activeId}
- const hf=document.getElementById('hfile');const hw=s.historyFiles.join('\n');if(hf.dataset.list!==hw){const cur=hf.value;hf.innerHTML='';for(const f of s.historyFiles){const o=el('option',null,f);o.value=f;hf.append(o)}hf.dataset.list=hw;if(cur)hf.value=cur;hf.dataset.stamp=s.configStamp;loadHistory()}else if(hf.dataset.stamp!==s.configStamp){hf.dataset.stamp=s.configStamp;loadHistory()}
+ const hf=document.getElementById('hfile');const hw=s.historyFiles.map(h=>h.file+(h.unreadable?'!':'')).join('\n');if(hf.dataset.list!==hw){const cur=hf.value;hf.innerHTML='';for(const h of s.historyFiles){const o=el('option',null,h.file+(h.unreadable?' (unreadable)':''));o.value=h.file;hf.append(o)}hf.dataset.list=hw;if(cur&&s.historyFiles.some(h=>h.file===cur))hf.value=cur;hf.dataset.stamp=s.configStamp;loadHistory()}else if(hf.dataset.stamp!==s.configStamp){hf.dataset.stamp=s.configStamp;loadHistory()}
  for(const dev of s.devices){const w=el('div','dev');const nm=el('div',null,dev.friendly||dev.Name);
   if(dev.UsbId){const rn=el('button','alt small','Rename');rn.dataset.usb=dev.UsbId;rn.dataset.cur=dev.friendly||'';rn.dataset.win=dev.Name;nm.append(' ',rn)}
   w.append(nm,el('small',null,`${dev.friendly?'Windows name: '+dev.Name+' · ':''}${dev.Kind}${dev.SameNameIndex?' #'+(dev.SameNameIndex+1):''}${dev.UsbId?' · '+dev.UsbId:''} · ${dev.Id}`));

@@ -9,7 +9,22 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
 2 and 3 can swap: do whichever is the lower-hanging fruit first.
 
 ## Configuration
-- [ ] **Interactive binding UI** (in game or in the web page). Map any mappable control (every
+- [ ] **In-game controller settings page** (decided 2026-12-03): our OWN full-screen page, built
+      the game's way (ScreenView), opened from a button in the pause menu. Not columns on the
+      game's Controls page (axes need room; the game's page layout is likelier to break on update).
+  - Reuse the game's data (ControlCustomizationViewModel: actions, categories, names) and its look.
+  - Controllers only: keyboard and mouse stay on the game's own Controls page (a note on our page
+    says so). We never write the game's keybinding file.
+  - Two controller binding slots per action, any device of the active device set in either
+    (e.g. RS Button30 and LS Hat1Up). Active set's name shown above the columns (label only).
+  - Flight controls both ways: digital rows (Forward, Backward) and an axis row
+    (Forward/Backward axis) with deadzone / expo / invert.
+  - Plugin-only actions (CA, rotation assist, CenterView, teleport, throttle zero) in an
+    "SE2Hosas" category.
+  - First test (passed 2026-12-03, see Done): (1) a key opens our screen: flight and mouse look stop, cursor
+    shows, Escape closes; (2) game controls by category with search, current keys and our two
+    slots, read-only; (3) a stick button fires a game action with no hook of its own (lights).
+- [ ] **Interactive binding UI** (now: the page above). Map any mappable control (every
       plugin action and every game control that can take a key) to a stick without knowing button
       numbers:
   - browse controls in a tree / folders (e.g. Flight > Rotation > Pitch, Camera > Center view,
@@ -39,11 +54,28 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
       and tuning page warn that players clean up history\ themselves.
 - [ ] Read the game's own key bindings when pressing game controls (so a rebound Z/V still works).
 
+## Testing backlog (nice to have; run when convenient)
+- [ ] Restore a version from the tuning page and check the value comes back.
+- [ ] Break a device-set file by hand: page shows the problem, set greyed out, Save refuses; fix
+      it and it returns within a second.
+- [ ] History list shows only bindings.json, settings.json, the active set (+ unreadable sets),
+      and changes when switching set (built 2026-12-03, needs a game restart to load).
+- [ ] Angular-gyro mode: mouse does nothing with a controller connected.
+- [ ] Hot-plug each Virpil on its own.
+- [ ] Numpad 9 teleport in this build.
+
 ## Bugs / open
-- [ ] Angular-gyro mode with a controller connected: mouse should do nothing; never reported.
+- [x] **Plugin input leaks through game menus** (found and fixed 2026-12-03, verified with the G
+      terminal and the pause menu): with the G
+      terminal open, RS Button30 still toggled the camera and the sticks still flew the ship (the
+      plugin calls the game's handlers directly). Fix: Game\MenuBlocking, a postfix on
+      GameInputProcessorComponent.ProcessContextChanges, checks whether any of the game's own
+      movement/look actions (MoveForward, LookUp...) are in _possibleActions; none = a menu's
+      capture-all context is starving gameplay input. While so, sticks are zeroed and plugin buttons
+      ignored. Game: buttons are not paused (the game's input handles menus itself).
+      First attempt (ScreenManager._setLowerInputBlocking) was wrong: it stays true in the world.
 - [ ] 8BitDo Pro Controller is noisy on the HOSAS PC (sticks pegged at -1, buttons flicker, mappings
       differ from the old PC); its set is disabled. Investigate connection mode / Steam Input.
-- [ ] Hot-plug each Virpil on its own (only both together tested).
 
 ## Controllers
 - [ ] Every game control that can be bound to a key bindable to a controller button (lights,
@@ -83,6 +115,11 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
 - [ ] Own per-grid gyro / thruster power controls; switch to the game's own when SE2 adds them.
 
 ## Done
+- [x] In-game settings page test (2026-12-03): our own ScreenView opens (Numpad 8), the game blocks
+      flight and mouse look, shows the cursor, the search box types, Escape closes. Game controls
+      list (categories, names, keys, ids) read from the game.
+- [x] `Game:<action>` bindings press game controls (verified: Game:TerminalScreen on L Button7 opens
+      the G terminal from the cockpit).
 - [x] Migrate the project to the HOSAS machine (2026-12-03).
 - [x] Virpil HOSAS A layout built and verified in game; sticks matched by USB id (both report the
       same Windows name).

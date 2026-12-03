@@ -1,5 +1,6 @@
 using Keen.Game2.Client.GameSystems.CameraSystems;
 using Keen.Game2.Client.GameSystems.PlayerControl.PlayerInput.InputHandlers;
+using Keen.Game2.Client.UI.Library;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.Movement;
 using Keen.Game2.Simulation.WorldObjects.Shared.Movement;
 using SE2Core;
@@ -49,7 +50,24 @@ internal static class Hooks
             f.Postfix(typeof(CameraSystemComponent), "Init", typeof(CameraToggle), nameof(CameraToggle.Captured));
             f.Postfix(typeof(CameraSystemComponent), "GetNewCamera", typeof(CameraToggle), nameof(CameraToggle.Captured));
         });
+
+        // Public API only (GameInputProcessorComponent.Hold/Release); checked at compile time and by
+        // the core's reference check, so nothing to resolve here.
+        GameActions = Feature.Define("Controller buttons press any game control (Game:<action> bindings)", _ => GameInput.Start());
+
+        Menus = Feature.Define("Sticks and plugin buttons pause while a game menu is open", f =>
+        {
+            MenuBlocking.PossibleField = f.NeedField(typeof(Keen.VRage.Input.GameInputProcessorComponent), "_possibleActions");
+            f.Postfix(typeof(Keen.VRage.Input.GameInputProcessorComponent), "ProcessContextChanges", typeof(MenuBlocking), nameof(MenuBlocking.Postfix));
+        });
+
+        SettingsPage = Feature.Define("In-game controller settings page (test)", f =>
+        {
+            f.Postfix(typeof(SharedUIComponent), "ConfigureSession", typeof(ControllerSettingsScreen), nameof(ControllerSettingsScreen.Captured));
+        });
     }
+
+    public static Feature GameActions = null!, SettingsPage = null!, Menus = null!;
 
     public static Feature Camera = null!;
 

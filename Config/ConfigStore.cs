@@ -119,16 +119,24 @@ public static class ConfigStore
     public static string? WriteDeviceSet(string id, DeviceSet set, string reason) => VersionedFile.Write(DeviceSetPath(id), set.ToJson(), reason);
     public static string? WriteSettings(JsonObject global, string reason) => VersionedFile.Write(SettingsPath, Tuning.ToJson(global), reason);
 
-    /// <summary>The files whose history can be browsed and restored, relative to Root.</summary>
-    public static List<string> HistoryFiles()
+    public sealed record RestorableFile(string File, bool Unreadable);
+
+    /// <summary>
+    /// The files that can be restored from the tuning page, relative to Root: only the ones in play
+    /// (bindings.json, settings.json, the active device set), plus any device set that won't parse so
+    /// it can be repaired. To restore another set, switch to it first. Every set's history stays on
+    /// disk regardless.
+    /// </summary>
+    public static List<RestorableFile> HistoryFiles(BindingConfig b)
     {
-        var l = new List<string> { "bindings.json", "settings.json" };
-        if (Directory.Exists(DeviceSetsDir))
-            l.AddRange(Directory.GetFiles(DeviceSetsDir, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Select(f => "devicesets/" + Path.GetFileName(f)));
+        var l = new List<RestorableFile> { new("bindings.json", false), new("settings.json", false) };
+        if (b.Active != null && b.ActiveId.Length > 0) l.Add(new($"devicesets/{b.ActiveId}.json", false));
+        foreach (var i in b.Available.Where(i => i.Error != null && !i.Id.Equals(b.ActiveId, StringComparison.OrdinalIgnoreCase)))
+            l.Add(new($"devicesets/{i.Id}.json", true));
         return l;
     }
 
     /// <summary>Full path for a relative name from <see cref="HistoryFiles"/>, or null if it isn't one.</summary>
-    public static string? ResolveHistoryFile(string rel) =>
-        HistoryFiles().FirstOrDefault(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase)) is string ok ? Path.Combine(Root, ok.Replace('/', Path.DirectorySeparatorChar)) : null;
+    public static string? ResolveHistoryFile(BindingConfig b, string rel) =>
+        HistoryFiles(b).FirstOrDefault(f => f.File.Equals(rel, StringComparison.OrdinalIgnoreCase)) is RestorableFile ok ? Path.Combine(Root, ok.File.Replace('/', Path.DirectorySeparatorChar)) : null;
 }

@@ -7,8 +7,22 @@ What the plugin does: README.md. Backlog and open bugs: TODO.md.
 bindings or design. Decisions that live only in a conversation get lost at the next compaction.
 
 ## Where it stands
-Builds clean against SE2 4.0.0.3169 (Steam). Loads with 4 features ON (seat, flight model, mouse
-look, camera-mode button). Developed on a Virpil WarBRD-D HOSAS; the 8BitDo pad is secondary.
+Builds clean against SE2 4.0.0.3169 (Steam). Loads with 7 features ON (seat, flight model, mouse
+look, camera-mode button, Game:<action> buttons, menu pause, in-game settings page test).
+Developed on a Virpil WarBRD-D HOSAS; the 8BitDo pad is secondary.
+
+**Right now (2026-12-03, end of session):**
+- All work committed (history list limited to files in play, in-game settings page test,
+  Game:<action> bindings, menu pause).
+- Menu pause verified: postfix on GameInputProcessorComponent.ProcessContextChanges; blocked =
+  none of MoveForward/MoveBack/LookUp/LookDown/LookLeft/LookRight is in _possibleActions. (First
+  attempt, wrapping ScreenManager._setLowerInputBlocking, paused permanently: stays true in world.)
+- Verified this session: device sets (switch, per-set tuning, rename persists, last set
+  remembered), history list refresh, in-game page (opens, blocks flight/mouse, cursor, search,
+  Escape), Game:TerminalScreen on L Button7 (the user's Virpil set now has this binding), menu
+  pause (G terminal and pause menu stop sticks and plugin buttons; Button7 still closes the terminal).
+- Next after commit: velocity vectors HUD (priority 2), then the real editable settings page
+  (listen for input, save versioned, axis rows, pause-menu button).
 
 Design, as decided with the user:
 - With a bound controller connected the plugin flies; the mouse is camera only (look around, never
@@ -23,18 +37,37 @@ Design, as decided with the user:
   devices, bindings, per-set tuning). One set at a time, no merging. See README "Config files".
 - **Every config write is versioned** (Config\VersionedFile.cs, history\ folder); never replace
   or delete a player's file. Players prune history\ by hand until a pruning setting exists.
-- Respect the game's own key binds: plugin keys only for plugin-only actions (Numpad5, Numpad9,
-  Shift+Z).
+- Respect the game's own key binds: plugin keys only for plugin-only actions (Numpad5, Numpad8,
+  Numpad9, Shift+Z). Numpad8 (OpenControllerSettings) is a built-in fallback added in memory only
+  when no binding names that action; nothing is written to the files.
 - The real config UI is meant to be in game. Decided 2026-12-03: the web page stays a thin
-  dev/debug tool; spike SE2's in-game UI first (the user wants to learn early if in game is a bad
-  idea), then the velocity HUD, then the binding UI in game.
+  dev/debug tool. Spike (docs/in-game-ui-spike.md) and first test PASSED. Plan: our own ScreenView
+  page opened from the pause menu, controllers only (keyboard/mouse stay on the game's page; we
+  never write the game's keybinding file), two controller slots per action, axis rows for flight,
+  "SE2Hosas" category for plugin actions. Details in TODO "In-game controller settings page".
+- Any game control on a button: `"Action": "Game:<action id>"` (ids on the settings page), via the
+  game's public simulated input (GameInputProcessorComponent.Hold/Release), held while held.
+  Works wherever the real key would (on foot too). Only actions with a key in the game's Controls.
+- Menus pause the plugin: while a game screen blocks gameplay input, sticks are zeroed and plugin
+  buttons ignored; Game: buttons are not paused (the game filters them itself).
 - User's priorities after device sets: velocity vectors HUD for CA-off, then an interactive binding UI
   (tree + search, "listen for the button"); swap those two by whichever is easier.
 
 Verified in game (Virpils, "Red Ship" in "HOSAS Dev World"): HOSAS A axes and buttons, CA on/off
 (CA-off rotation Newtonian), analog thrust/speed proportional, unplug/replug hand-over, vanilla in
 target and angular gyro modes when passive, mouse look in first and third person (third person
-orbits the camera), CenterView on R Button12 in both views, V toggle on R Button30.
+orbits the camera), CenterView on R Button12 in both views, V toggle on R Button30, device sets,
+in-game settings page, Game:TerminalScreen on L Button7.
+
+Useful game API facts found this session (also in docs/in-game-ui-spike.md):
+- Open a full-screen page the game's way: capture SharedUIComponent (postfix ConfigureSession),
+  then on the Avalonia UI thread `CreateScreen<TView>(vm, showCursor: true)`. TView : ScreenView
+  with a code-built Content; the VM : ScreenViewModel sets KeepsOtherScreensVisible=false and calls
+  InitializeInputContext() (Escape closes). Read game data on the engine thread, post rows to UI.
+- Game controls list: GameInputProcessorComponent.Mapping.ControlsPerAction, grouped by
+  action.Category per ActionCategoryConfiguration (OrderedControlCategories, HiddenActionCategory);
+  text via LocKey.EvaluateText(); key text via InputControl.GuiString/DebugString.
+- Processor: `Singleton<VRageCore>.Instance.Engine.TryGet<GameInputProcessorComponent>()`.
 
 Open: see TODO "Bugs / open".
 

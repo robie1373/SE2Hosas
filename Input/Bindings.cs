@@ -15,8 +15,23 @@ public static class AxisAction
 public static class ButtonAction
 {
     /// <summary>ToggleCA (computer assist) presses the game's own dampener toggle (rotation assist follows it); ToggleRotationAssist flips rotational dampening alone.</summary>
-    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", CenterView = "CenterView", ToggleCameraMode = "ToggleCameraMode", NextDeviceSet = "NextDeviceSet", TeleportToPlanet = "TeleportToPlanet";
-    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, CenterView, ToggleCameraMode, NextDeviceSet, TeleportToPlanet };
+    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", CenterView = "CenterView", ToggleCameraMode = "ToggleCameraMode", NextDeviceSet = "NextDeviceSet", TeleportToPlanet = "TeleportToPlanet",
+        OpenControllerSettings = "OpenControllerSettings";
+    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, CenterView, ToggleCameraMode, NextDeviceSet, TeleportToPlanet, OpenControllerSettings };
+    /// <summary>Key used for OpenControllerSettings when no binding in the files names that action (nothing is written to the files).</summary>
+    public const string OpenControllerSettingsDefaultKey = "Numpad8";
+}
+
+/// <summary>
+/// Any of the game's own input actions, pressed as if its key was: Action = "Game:" + the action's
+/// internal name (shown on the in-game controller settings page), e.g. "Game:ToggleLights".
+/// Held while the button is held.
+/// </summary>
+public static class GameAction
+{
+    public const string Prefix = "Game:";
+    public static bool Is(string action) => action.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) && action.Length > Prefix.Length;
+    public static string Name(string action) => action.Substring(Prefix.Length);
 }
 
 public sealed class Binding
@@ -212,7 +227,20 @@ public sealed class BindingConfig
     {
         Top = top; Active = active; ActiveId = activeId; Available = available;
         _live = top.Keyboard.Concat(active?.Bindings ?? new()).ToList();
+        if (!_live.Any(b => b.Action.Equals(ButtonAction.OpenControllerSettings, StringComparison.OrdinalIgnoreCase)))
+            _live.Add(new Binding { Action = ButtonAction.OpenControllerSettings, Device = "Keyboard", Input = ButtonAction.OpenControllerSettingsDefaultKey, Deadzone = 0f });
+        GameActions = _live.Where(b => GameAction.Is(b.Action)).Select(b => b.Action).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
+
+    /// <summary>The distinct "Game:..." actions bound (keyboard + active set).</summary>
+    public string[] GameActions { get; }
+
+    /// <summary>Bindings of the active device set (not the keyboard) for one action, in file order.</summary>
+    public IEnumerable<Binding> SetBindingsFor(string action) =>
+        (Active?.Bindings ?? new()).Where(b => b.Action.Equals(action, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>"Right VPC WarBRD-D Button30": the device's friendly name (if it has one) and the input.</summary>
+    public string Describe(Binding b) => $"{(b.Device.StartsWith("VID_", StringComparison.OrdinalIgnoreCase) ? FriendlyName(b.Device) ?? b.Device : b.Device)} {b.Input}";
 
     public IReadOnlyList<Binding> Live => _live;
 
@@ -303,7 +331,7 @@ public sealed class BindingConfig
     {
         foreach (var b in _live)
         {
-            if (b.Action != action) continue;
+            if (!b.Action.Equals(action, StringComparison.OrdinalIgnoreCase)) continue;
             var dev = FindDevice(snap, b);
             if (dev != null && dev.TryGet(b.Input, out float raw) && MathF.Abs(raw) > 0.5f) return true;
         }

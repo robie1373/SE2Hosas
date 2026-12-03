@@ -21,6 +21,7 @@ mouse becomes a look-around camera. Unplug your controllers and the game is plai
 - [Default controls](#default-controls)
 - [Computer Assist (CA)](#computer-assist-ca)
 - [Binding a HOSAS, HOTAS or other stick](#binding-a-hosas-hotas-or-other-stick)
+- [Config files](#config-files)
 - [Live tuning page](#live-tuning-page)
 - [Troubleshooting](#troubleshooting)
 - [Known limits](#known-limits)
@@ -34,6 +35,12 @@ mouse becomes a look-around camera. Unplug your controllers and the game is plai
 - **Any controller**: Xbox-style pads (XInput) plus any DirectInput device: sticks, throttles,
   pedals, wheels, and Nintendo-mode pads such as the 8BitDo Ultimate 2C. Use several at once;
   their inputs are merged.
+- **Device sets**: one file per controller setup (its devices, bindings and its own tuning),
+  switched on the tuning page and remembered. Built in: Xbox pad, Virpil WarBRD-D HOSAS, 8BitDo
+  Pro Controller.
+- **Every config change is versioned**: each version of every bindings and settings file is kept
+  and can be restored from the tuning page. Nothing is ever overwritten without a copy.
+- **Friendly device names**: rename a stick that Windows names wrongly; bindings can use the name.
 - **CA-on** (Computer Assist, default): the stick asks for a velocity and a turn rate, and the ship's real thrusters
   and gyros get it there. It's proportional: a small deflection asks for a small speed, full
   deflection for the ship's top speed. Let go and the ship stops. Holds altitude in gravity.
@@ -44,8 +51,8 @@ mouse becomes a look-around camera. Unplug your controllers and the game is plai
 - **Mouse look**: with a controller connected, the mouse looks around and never steers; the scroll
   wheel stays the game's own (zoom where the game supports it).
 - **Vanilla without a controller**: no controller connected, no plugin; plug one in and it flies.
-- **Hot-reloaded config**: edit `bindings.json` or `tuning.json` while flying and changes apply
-  within a second.
+- **Hot-reloaded config**: edit any of the [config files](#config-files) while flying and changes
+  apply within a second.
 - **Live tuning page** in your browser: every controller's axes and buttons, the merged commands,
   ship telemetry and every feel value, editable while you fly.
 
@@ -135,7 +142,26 @@ To stop using the plugin, start the game normally (or clear that launch option).
 ## Default controls
 
 The plugin adds controller bindings on top of the game's own keyboard and mouse controls. Its
-keys below only work while a bound controller is connected; without one, the game is vanilla.
+keys below only work while a controller from the active device set is connected; without one, the
+game is vanilla.
+
+### Device sets
+
+Controller bindings come in **device sets**, one per controller setup (a stick pair plus pedals is
+one set). Exactly one is active; pick it from the **Device set** list on the
+[tuning page](#live-tuning-page) (or bind `NextDeviceSet` to a button). The choice is saved, so
+next time the game starts with the set you used last. Each set also keeps its own feel tuning
+(thrust and torque authority, speed scales and so on), so switching from a pad to a HOSAS brings
+that setup's tuning with it. The keyboard keys below are the same in every set. Built-in sets:
+
+| Device set | File | For |
+|---|---|---|
+| Xbox pad | `xbox-pad.json` | Any Xbox-style (XInput) pad (active on a fresh install) |
+| Virpil WarBRD-D HOSAS | `virpil-warbrd-hosas.json` | A pair of Virpil WarBRD-D sticks (the author's tested layout; see the [binding example](#binding-a-hosas-hotas-or-other-stick)) |
+| 8BitDo Pro Controller (Nintendo mode) | `8bitdo-pro-controller.json` | An 8BitDo pad in Nintendo ("Pro Controller") mode |
+
+If you switch to a set whose controller isn't plugged in, the plugin goes passive (vanilla) until
+you plug it in or switch back on the tuning page.
 
 ### Xbox-style gamepad
 
@@ -151,7 +177,6 @@ keys below only work while a bound controller is connected; without one, the gam
 | Left stick click | Throttle to zero (only with `IncrementalThrottle` on) |
 | Right stick click | Center view (mouse look back on the nose) |
 
-An equivalent set for an **8BitDo pad in Nintendo ("Pro Controller") mode** is included too.
 
 ### Keyboard
 
@@ -159,11 +184,13 @@ An equivalent set for an **8BitDo pad in Nintendo ("Pro Controller") mode** is i
 |---|---|
 | Z | Dampeners / computer assist (the game's own key; see [Computer Assist](#computer-assist-ca)) |
 | Shift+Z | Toggle rotation assist on its own |
-| Numpad 0 | Toggle computer assist (same as Z) |
 | Numpad 5 | Center view (mouse look back on the nose) |
 | Numpad 9 | Dev aid: drop the ship 2 km above the nearest planet's highest hills (uses the game's admin teleport; not yet verified in every setup) |
 
-HOSAS and HOTAS have no defaults, because every stick is different: see
+The plugin only adds keys for things the game has no key for. Game controls (Z, V, ...) stay on
+whatever key you gave them in the game's own settings; the plugin doesn't duplicate them.
+
+Other sticks have no built-in device set, because every stick is different: see
 [Binding a HOSAS, HOTAS or other stick](#binding-a-hosas-hotas-or-other-stick).
 
 ## Computer Assist (CA)
@@ -195,7 +222,7 @@ camera) is meant to carry over to controllable turrets and cameras if SE2 adds t
 
 **No controller, no plugin**: with `RequireController` on (the default), the plugin only flies
 while a controller that your bindings use is connected. With none connected it is completely
-passive: its buttons and keys (Numpad 0/5/9, Shift+Z) do nothing and Z, mouse and keyboard behave
+passive: its buttons and keys (Numpad 5/9, Shift+Z) do nothing and Z, mouse and keyboard behave
 exactly as in vanilla, in either gyro mode. Unplug mid-flight and, after a 1-second grace period (so
 one dropped USB read doesn't hand the ship over), the plugin parks the aim point on the nose for
 half a second so the ship doesn't swing, then lets go. Plug the controller back in and the plugin
@@ -207,36 +234,52 @@ first/third person); the rest is on the [roadmap](#roadmap).
 
 ## Binding a HOSAS, HOTAS or other stick
 
-Bindings live in **`bindings.json`** next to `SE2Hosas.dll`. The plugin writes the defaults the
-first time it runs, and reloads the file within a second of you saving it, so you can edit it
-while flying.
+Each controller setup is a **device set** file in `%APPDATA%\SpaceEngineers2\Hosas\devicesets\`
+(see [Config files](#config-files)). The plugin reloads it within a second of you saving it, so
+you can edit it while flying, and keeps a copy of every version. (An interactive "press the
+button you want" binding screen is on the [roadmap](#roadmap).)
 
 1. Start the game with the plugin and open <http://localhost:8742/>. Every connected controller is
-   listed with its exact **name** and its live **axis and button names**: move a stick or press a
-   button to see which input it is.
-2. Open `bindings.json` in a text editor (Notepad is fine). Find the empty `"HOSAS A"` set (or
-   `"HOSAS B"`, or add a set of your own) and add a binding for each axis or button.
-3. Save. Check the tuning page: the merged commands should move when you move the stick.
+   listed with its **name**, **USB id** and live **axis and button names**: move a stick or press
+   a button to see which input it is. Press **Rename** next to a stick to give it a friendly name
+   (handy when Windows names it wrongly).
+2. Copy one of the files in `devicesets\` to a new name (say `my-hotas.json`) and open it in a
+   text editor (Notepad is fine). Give it a `Name` and a binding for each axis or button.
+3. Save, pick your set on the tuning page, and check that the merged commands move with the
+   stick.
 
-A binding names an **action**, the **device** and the **input**:
+A device set file looks like this (shortened):
 
 ```json
 {
-  "Name": "HOSAS A",
-  "Enabled": true,
+  "Name": "Virpil WarBRD-D HOSAS",
+  "Devices": {
+    "VID_3344&PID_83EB": "Left VPC WarBRD-D",
+    "VID_3344&PID_03EB": "Right VPC WarBRD-D"
+  },
   "Bindings": [
     { "Action": "Pitch",   "Device": "VID_3344&PID_03EB", "Input": "Y", "Deadzone": 0.03, "Expo": 0.2 },
     { "Action": "Roll",    "Device": "VID_3344&PID_03EB", "Input": "X", "Deadzone": 0.03, "Expo": 0.2 },
     { "Action": "Yaw",     "Device": "VID_3344&PID_03EB", "Input": "Z", "Deadzone": 0.05, "Expo": 0.2 },
-    { "Action": "CenterView",       "Device": "VID_3344&PID_03EB", "Input": "Button12" },
-    { "Action": "ToggleCameraMode", "Device": "VID_3344&PID_03EB", "Input": "Button30" },
+    { "Action": "CenterView",       "Device": "VID_3344&PID_03EB", "Input": "Button12", "Deadzone": 0 },
+    { "Action": "ToggleCameraMode", "Device": "VID_3344&PID_03EB", "Input": "Button30", "Deadzone": 0 },
     { "Action": "Forward", "Device": "VID_3344&PID_83EB", "Input": "Y", "Deadzone": 0.03 },
     { "Action": "Right",   "Device": "VID_3344&PID_83EB", "Input": "X", "Deadzone": 0.03 },
     { "Action": "Up",      "Device": "VID_3344&PID_83EB", "Input": "Z", "Deadzone": 0.05 },
-    { "Action": "ToggleCA", "Device": "VID_3344&PID_83EB", "Input": "Button30" }
-  ]
+    { "Action": "ToggleCA", "Device": "VID_3344&PID_83EB", "Input": "Button30", "Deadzone": 0 }
+  ],
+  "Tuning": { "ThrustAuthority": 1, "TorqueAuthority": 1 }
 }
 ```
+
+- `Name`: what the tuning page's list shows. The file name (without `.json`) is the set's id.
+- `Devices`: friendly names by USB id (the tuning page's Rename button writes these). A binding's
+  `Device` can then say `"Left VPC WarBRD-D"` instead of the id. Every device listed in the file's
+  bindings counts towards "a controller is connected".
+- `Bindings`: every axis and button of this setup. Several devices in one set work together (a
+  stick pair plus pedals, say).
+- `Tuning`: this set's own values for the [device-set settings](#live-tuning-page); the tuning
+  page's **Save tuning** writes them. Missing values take the defaults.
 
 That's the author's Virpil WarBRD-D pair, as flown and tested:
 
@@ -246,9 +289,11 @@ That's the author's Virpil WarBRD-D pair, as flown and tested:
 - left stick `VID_3344&PID_83EB`: forward/back = forward/back, left/right = strafe, twist clockwise =
   up, anticlockwise = down; Button30 = computer assist
 - deadzones: `0.03` on the main axes, `0.05` on the twists; expo `0.2` on rotation, none on
-  translation (omitted fields take the defaults below) For `Device`, use what the tuning page
-shows for your stick: either its **USB id** (`VID_xxxx&PID_xxxx`, exact) or its **name** (a part
-is enough; case is ignored). Prefer the USB id: Windows sometimes gives two different sticks the
+  translation (omitted fields take the defaults below)
+
+For `Device`, use what the tuning page shows for your stick: its **friendly name** (if you gave
+it one), its **USB id** (`VID_xxxx&PID_xxxx`, exact) or its Windows **name** (a part is enough;
+case is ignored). Prefer the USB id: Windows sometimes gives two different sticks the
 same name (both Virpils above report themselves as "RIGHT VPC Stick"), and the USB id doesn't
 change when you move the stick to another port.
 
@@ -257,7 +302,7 @@ change when you move the stick to another port.
 | Kind | Actions |
 |---|---|
 | Axes | `Forward`, `Right`, `Up`, `Pitch`, `Yaw`, `Roll` (positive = forward, right, up, nose up, nose right, right wing down) |
-| Buttons | `ToggleCA`, `ToggleRotationAssist`, `CenterView`, `ToggleCameraMode`, `ThrottleZero`, `TeleportToPlanet` |
+| Buttons | `ToggleCA`, `ToggleRotationAssist`, `CenterView`, `ToggleCameraMode`, `NextDeviceSet`, `ThrottleZero`, `TeleportToPlanet` |
 
 A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and holding it means
 "down".
@@ -267,8 +312,8 @@ A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and h
 | Field | Meaning | Default |
 |---|---|---|
 | `Action` | One of the actions above | (required) |
-| `Device` | USB id (`VID_xxxx&PID_xxxx`), or product name or part of it; `XInput` for any Xbox pad; `Keyboard` | (required) |
-| `Input` | DirectInput: `X`, `Y`, `Z`, `RX`, `RY`, `RZ`, `Slider0`, `Slider1`, `Button1`…, `Hat1Up`…<br>Xbox pad: `LeftX`, `LeftY`, `RightX`, `RightY`, `LT`, `RT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `Back`, `Start`, `LS`, `RS`, `DUp`…<br>Keyboard: `Numpad0`, `Shift+Z`… | (required) |
+| `Device` | Friendly name from the set's `Devices`, USB id (`VID_xxxx&PID_xxxx`), or Windows product name or part of it; `XInput` for any Xbox pad; `Keyboard` | (required) |
+| `Input` | DirectInput: `X`, `Y`, `Z`, `RX`, `RY`, `RZ`, `Slider0`, `Slider1`, `Button1`…, `Hat1Up`…<br>Xbox pad: `LeftX`, `LeftY`, `RightX`, `RightY`, `LT`, `RT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `Back`, `Start`, `LS`, `RS`, `DUp`…<br>Keyboard: `Numpad5`, `Shift+Z`… | (required) |
 | `DeviceIndex` | Which of two devices with the same name or USB id (two of the same stick): `0` or `1` | `0` |
 | `DeviceGuid` | Exact DirectInput instance GUID. Most precise, but changes if the device moves USB port or PC | none |
 | `Invert` | Flip the direction | `false` |
@@ -277,37 +322,76 @@ A button can also drive an axis action: bind it to `Up` with `"Scale": -1` and h
 | `Scale` | Output multiplier; for a button on an axis action, the value it gives (e.g. `-1`) | `1` |
 | `Range` | `Full` for sticks (−1..1); `Unit` for throttle levers and sliders (0..1) | `Full` |
 
-For now all enabled sets are merged, so a stick set and the gamepad set can stay on together. This
-is temporary: **profiles** will replace it (one profile active at a time, picked by hand, the last
-one used remembered; devices within a profile still merge). Set
-`"Enabled": false` to switch a set off without deleting it. If `bindings.json` won't parse, the
-plugin falls back to the defaults and says so in its log.
+If a file won't parse, the plugin keeps flying with the last version that did, leaves your file
+untouched, and shows the problem at the top of the tuning page and in its log. A device set that
+won't parse is greyed out in the list until you fix it. While a file won't parse, the plugin also
+refuses to save over it (Save tuning, switching set, Rename), so your broken edit is never replaced
+by the last good version; fix or restore the file first.
+
+## Config files
+
+Your config lives in **`%APPDATA%\SpaceEngineers2\Hosas\`**, outside the plugin folder, so
+installing a new version of the plugin never touches it:
+
+| File | Holds |
+|---|---|
+| `bindings.json` | Which device set is active, and the plugin's keyboard keys |
+| `settings.json` | Global settings (the same whatever controller you use) |
+| `devicesets\*.json` | One file per controller setup: its devices, bindings and its own tuning |
+| `history\` | Every version of each of the files above |
+
+The plugin writes the defaults only for files that don't exist yet. Edit any file while flying;
+changes apply within a second.
+
+### Every version is kept
+
+Every time the plugin writes one of these files (switching device set, renaming a device, saving
+tuning, restoring), it first keeps a copy, and every edit you make by hand is copied the next time
+the plugin reads the file. Copies go to `history\<file>\` with a date-time stamp and a reason in
+the name, for example `history\devicesets\xbox-pad\20261203-141502-317_saved-tuning.json`. Nothing
+is ever deleted or overwritten without a copy, and restoring an old version is itself a new
+version, so a restore can be undone too.
+
+To go back, use **History** on the tuning page (pick the file and the version, then Restore), or
+copy a file out of `history\` by hand.
+
+> **You have to clean up `history\` yourself for now.** The plugin never deletes anything, so the
+> folder grows a little with every change (each copy is a few kB). Delete old copies whenever you
+> like. A "keep the last N versions" setting is on the [roadmap](#roadmap).
 
 ## Live tuning page
 
 While the game is running, <http://localhost:8742/> (or the next free port up to 8761) shows:
 
+- the **Device set** list (switch sets; the choice is saved) and whether the plugin is flying
+  (a controller from the set is connected) or passive
+- problems reading any config file, if there are any
 - every connected controller with its name, USB id and live axes and buttons (a controller
-  disappears from the list when you unplug it and comes back when you plug it in)
+  disappears from the list when you unplug it and comes back when you plug it in), with a
+  **Rename** button for a friendly name
 - the merged flight commands
 - computer-assist and rotation-assist state, with buttons to toggle them
 - ship telemetry: mass, thrust, torque, speed and turn limits, acceleration
-- every tuning value, editable while you fly
+- every tuning value, editable while you fly, in two coloured groups: **Global** (green, saved to
+  `settings.json`) and the **active device set's** own values (amber, saved to that set's file)
+- **History**: every saved version of every config file, with Restore (see
+  [Every version is kept](#every-version-is-kept), including the cleanup warning)
 
-Changes apply instantly; **Save tuning** writes them to `tuning.json` next to the DLL. Most values
-are multipliers on what the ship can do as built (`1` = exactly as designed). A few you may want:
+Changes apply instantly; **Save tuning** writes both groups (keeping a copy of each file's old
+version). Most values are multipliers on what the ship can do as built (`1` = exactly as
+designed). A few you may want:
 
-| Setting | What it does | Default |
-|---|---|---|
-| `Enabled` | Master switch. Off = vanilla flight | on |
-| `ThrustAuthority` / `TorqueAuthority` | Share of the ship's thrusters / gyro torque the controls may use | `1` |
-| `PitchAuthority`, `YawAuthority`, `RollAuthority` | Per-axis share of gyro torque | `1` |
-| `SpeedLimitScale` | CA-on top speed, as a multiplier on the game's speed limit | `1` |
-| `TurnRampTime` | CA-on top turn rate = what the gyros reach in this many seconds | `1` |
-| `IncrementalThrottle` | Forward stick moves a throttle that stays put, instead of springing back | off |
-| `TwoStageDampeners` | ON → ALT HOLD → OFF in gravity; off = plain on/off | on |
-| `RequireController` | Fly with the plugin only while a bound controller is connected; otherwise vanilla | on |
-| `TeleportAltitude` | Height for the Numpad 9 dev teleport (metres) | `2000` |
+| Setting | Group | What it does | Default |
+|---|---|---|---|
+| `Enabled` | Global | Master switch. Off = vanilla flight | on |
+| `TwoStageDampeners` | Global | ON → ALT HOLD → OFF in gravity; off = plain on/off | on |
+| `RequireController` | Global | Fly with the plugin only while a bound controller is connected; otherwise vanilla | on |
+| `TeleportAltitude` | Global | Height for the Numpad 9 dev teleport (metres) | `2000` |
+| `ThrustAuthority` / `TorqueAuthority` | Device set | Share of the ship's thrusters / gyro torque the controls may use | `1` |
+| `PitchAuthority`, `YawAuthority`, `RollAuthority` | Device set | Per-axis share of gyro torque | `1` |
+| `SpeedLimitScale` | Device set | CA-on top speed, as a multiplier on the game's speed limit | `1` |
+| `TurnRampTime` | Device set | CA-on top turn rate = what the gyros reach in this many seconds | `1` |
+| `IncrementalThrottle` | Device set | Forward stick moves a throttle that stays put, instead of springing back | off |
 
 The page describes every value when you hover over it.
 
@@ -380,13 +464,14 @@ Planned features, grouped by theme (not in priority order).
 
 ### Configuration
 
-- **In-game configuration GUI** to replace the external browser page: bindings for every axis and
-  button (keyboard, mouse, pads, two HOSAS sets), all tuning values, a live axis monitor, and
-  backup / export / import.
-- **Default HOSAS binding sets**, built and tested on real hardware.
-- **Profiles** (next up): one binding profile active at a time (per controller setup), picked by
-  hand, defaulting to the last one used. Replaces today's "all enabled sets merge".
-- **The author's tested Virpil layout as a built-in default** (see the binding example).
+- **Interactive binding** (in game or in the web page): browse every control in a tree, or search
+  for it, pick it, then just move the axis or press the button you want; no button numbers to
+  memorise. Covers the plugin's actions and every game control that can take a key.
+- **In-game configuration GUI** to replace the external browser page: bindings, all tuning values,
+  a live axis monitor, and backup / export / import.
+- **More built-in device sets** for common sticks and HOTAS sets, as players report their layouts.
+- **History pruning**: a "keep the last N versions" setting or a small cleanup tool for
+  `history\`.
 - **Pinky lever** (the Virpil's centreless Slider0): find it a job, e.g. boost, brake or the speed
   limiter's cap.
 
@@ -419,7 +504,7 @@ Planned features, grouped by theme (not in priority order).
 
 ### Flight and HUD
 
-- **Velocity HUD**: signed velocity relative to the locked target, else the thing under the
+- **Velocity vectors HUD**, to make CA-off flight readable: signed velocity relative to the locked target, else the thing under the
   reticle, else the planet you're in the gravity of, else world origin.
 - **Per-grid gyro and thruster power controls**, until SE2 adds its own.
 - **Speed limiter** with a 20 m/s notch, to stay under SE2's no-crash-damage speed.

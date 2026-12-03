@@ -55,7 +55,6 @@ public class HosasPlugin : IPlugin, IDisposable
                         Controls.Start();
                         TuningServer.Start();
                         Log.Write(TuningServer.Url != null ? $"Tuning page: {TuningServer.Url}" : "Tuning page could not start (no free port 8742-8761).");
-                        Log.Write($"Bindings file: {Controls.BindingsPath}");
                     }
                     catch (Exception ex) { Log.Write($"Controls start failed: {ex}"); }
                 }

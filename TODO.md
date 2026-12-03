@@ -2,15 +2,42 @@
 
 Grouped by theme, not priority. The README's Roadmap is the public version of this list.
 
+## Priorities (user's order, 2026-12-03)
+1. **Device sets** (built 2026-12-03, testing; replaced the v2 "profiles").
+2. **Velocity vectors HUD** for CA-off flight (see Flight and HUD).
+3. **Interactive binding UI** (see Configuration).
+2 and 3 can swap: do whichever is the lower-hanging fruit first.
+
 ## Configuration
-- [ ] In-game configuration GUI replacing the external tuning page (http://localhost:8742/):
+- [ ] **Interactive binding UI** (in game or in the web page). Map any mappable control (every
+      plugin action and every game control that can take a key) to a stick without knowing button
+      numbers:
+  - browse controls in a tree / folders (e.g. Flight > Rotation > Pitch, Camera > Center view,
+    Ship > Lights), plus a search box
+  - pick a control, choose "set / edit binding", and the UI listens: move an axis or press a
+    button on any controller and that becomes the binding (axis vs button detected; invert and
+    deadzone editable after)
+  - shows the current binding with the device's friendly name
+- [ ] In-game configuration GUI replacing the external tuning page (http://localhost:8742/).
+      Decided 2026-12-03 (user OK): the web page stays a thin dev/debug tool; no rich UI (binding UI
+      included) gets built there. Spike SE2's in-game UI (terminal tab / overlay) before the
+      binding UI. Spike done (code reading): yellow-green, see docs/in-game-ui-spike.md. Next: the
+      half-day proof screen described there. Wanted:
       remap every axis/button (keyboard + mouse, pads, 2 HOSAS sets), all tuning values, live axis
       monitor, backup / export / import, "Save Settings" and "Save and Backup Settings" buttons.
-- [ ] Ship the verified Virpil "HOSAS A" layout (live in bin\Deploy\bindings.json, matched by USB
-      id) as a code default. HOSAS B still empty.
-- [ ] **Profiles (next).** Replace the merged binding sets with profiles: one active at a time,
-      picked by hand, defaulting to the last one used. Keyboard extras as a shared layer; devices
-      merged within a profile. New bindings.json format (no legacy aliases).
+- [ ] Device sets (built, testing). Files in %APPDATA%\SpaceEngineers2\Hosas: bindings.json v3
+      (ActiveDeviceSet + Keyboard), settings.json (global tuning), devicesets\<id>.json (Name,
+      Devices friendly names, Bindings, per-set Tuning incl. thrust/torque authority). One set
+      active at a time, no merging (HOSAS + pedals is its own set). Tuning page: Device set list,
+      Global (green) / device-set (amber) tuning groups, problems box, History + Restore.
+      NextDeviceSet action. Numpad0 CA duplicate removed (game's own keys are respected).
+      Live files migrated by script from the old bin\Deploy v2 bindings.json + tuning.json (old
+      files left in place).
+- [ ] **Versioning is a hard rule**: every write of any config file keeps a restorable copy in
+      history\ (hand edits snapshotted on read; restore is itself versioned; nothing deleted).
+- [ ] History pruning: "keep last N versions" setting or small cleanup tool. Until then the README
+      and tuning page warn that players clean up history\ themselves.
+- [ ] Read the game's own key bindings when pressing game controls (so a rebound Z/V still works).
 
 ## Bugs / open
 - [ ] Angular-gyro mode with a controller connected: mouse should do nothing; never reported.
@@ -51,7 +78,7 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
 ## Flight and HUD
 - [ ] Speed limiter with a 20 m/s "notch", to make it easy to stay under SE2's no-crash-damage
       speed. Settable cap (bindable up/down or a lever), with a detent at 20 m/s.
-- [ ] Velocity HUD: signed velocity components relative to (1) locked target, (2) entity under the
+- [ ] Velocity vectors HUD (priority 2; makes CA-off flyable): signed velocity components relative to (1) locked target, (2) entity under the
       reticle, (3) the planet whose gravity the grid is in, (4) world origin, in that priority.
 - [ ] Own per-grid gyro / thruster power controls; switch to the game's own when SE2 adds them.
 
@@ -64,7 +91,8 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
 - [x] Mouse never steers with a controller connected (mouse = camera). Chase steering and vanilla
       mouse steering removed.
 - [x] Free cam removed (README roadmap: back if players ask).
-- [x] CenterView (R Button12) and the game's V camera toggle (R Button30).
+- [x] CenterView (R Button12, verified in first and third person) and the game's V camera toggle
+      (R Button30).
 - [x] Mouse look in first and third person (verified). First person: the cockpit writes the
       camera's RotationData from the look. Third person: the game's spring camera only re-aims while
       the ship moves, so ShipControl.ThirdPersonLook orbits it with the public

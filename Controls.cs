@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+using SE2Hosas.Config;
 using SE2Hosas.Flight;
 using SE2Hosas.Input;
 
@@ -31,24 +33,19 @@ public sealed class Telemetry
 
 /// <summary>
 /// Glue between devices, bindings, tuning and the physics hook. Runs on the input thread: evaluates
-/// the bindings after every poll, detects button presses, and hot-reloads bindings.json /
-/// tuning.json when they change on disk.
+/// the bindings after every poll, detects button presses, and hot-reloads the config files
+/// (ConfigStore) when they change on disk.
 /// </summary>
 public static class Controls
 {
     public static volatile ControlState State = ControlState.Zero;
     public static volatile Telemetry Ship = new();
     public static volatile Tuning Tuning = new();
-    public static volatile BindingsFile Bindings = BindingsFile.Defaults();
-
-    public static string Folder => Path.GetDirectoryName(typeof(Controls).Assembly.Location) ?? AppContext.BaseDirectory;
-    public static string BindingsPath => Path.Combine(Folder, "bindings.json");
-    public static string TuningPath => Path.Combine(Folder, "tuning.json");
+    public static volatile BindingConfig Bindings = BindingConfig.Empty;
 
     private static float _throttle;
     private static long _lastTicks;
     private static readonly Dictionary<string, bool> _held = new();
-    private static DateTime _bindingsStamp, _tuningStamp;
     private static int _reloadCounter;
     private static readonly List<string> _log = new();
 
@@ -57,17 +54,12 @@ public static class Controls
 
     public static void Start()
     {
-        LoadTuning();
-        LoadBindings();
+        foreach (var n in ConfigStore.Init()) Note(n);
+        Note($"Config folder: {ConfigStore.Root}");
+        Reload("Config loaded");
         State = new ControlState();
         InputDevices.Polled += OnPolled;
         InputDevices.Start();
-    }
-
-    public static void SetTuning(Tuning t, bool save)
-    {
-        Tuning = t;
-        if (save) { t.Save(TuningPath); _tuningStamp = Stamp(TuningPath); }
     }
 
     // ---- computer assist (CA) --------------------------------------------------------------
@@ -158,32 +150,136 @@ public static class Controls
     /// <summary>The plugin flies the ship: switched on, and (unless RequireController is off) a bound controller is connected. Otherwise vanilla flight.</summary>
     public static bool Active => Tuning.Enabled && (ControllerConnected || !Tuning.RequireController);
 
-    private static void LoadTuning()
+    // ---- config files (ConfigStore: %APPDATA%\SpaceEngineers2\Hosas, every write versioned) ---
+
+    private static readonly object _configLock = new();
+    private static JsonObject? _global;
+    private static string _signature = "";
+    /// <summary>Files that couldn't be read on the last load (shown on the tuning page).</summary>
+    public static volatile string[] Problems = Array.Empty<string>();
+
+    /// <summary>Re-read every file and rebuild bindings + tuning (any thread).</summary>
+    private static void Reload(string why)
     {
-        if (!File.Exists(TuningPath)) Tuning.Save(TuningPath);
-        Tuning = Tuning.Load(TuningPath);
-        _tuningStamp = Stamp(TuningPath);
+        lock (_configLock)
+        {
+            var l = ConfigStore.Load(Bindings, _global);
+            var oldProblems = Problems;
+            Bindings = l.Bindings;
+            _global = l.Global;
+            Tuning = Tuning.Compose(l.Global, l.Bindings.Active?.Tuning);
+            InputDevices.WatchedKeys = l.Bindings.KeyboardKeys();
+            Problems = l.Problems.ToArray();
+            _signature = ConfigStore.Signature();
+            foreach (var p in l.Problems.Except(oldProblems)) Note(p);
+            Note($"{why}: device set '{l.Bindings.Active?.Name ?? "(none)"}' ({l.Bindings.Active?.Bindings.Count ?? 0} bindings) + {l.Bindings.Top.Keyboard.Count} keyboard; " +
+                 $"available: {string.Join(", ", l.Bindings.Available.Select(i => i.Error == null ? i.Name : i.Id + " (unreadable)"))}");
+        }
     }
 
-    private static void LoadBindings()
+    private static void Report(string? error, string what)
     {
-        var b = BindingsFile.Load(BindingsPath, out string? err);
-        if (err != null) Note($"bindings.json unreadable, using defaults: {err}");
-        Bindings = b;
-        InputDevices.WatchedKeys = b.KeyboardKeys();
-        _bindingsStamp = Stamp(BindingsPath);
-        Note($"Bindings loaded: {string.Join(", ", b.Sets.Select(s => $"{s.Name} ({s.Bindings.Count}{(s.Enabled ? "" : ", off")})"))}");
+        if (error != null) Note($"Couldn't save {what}: {error}. The change lasts until the game closes.");
     }
 
-    private static DateTime Stamp(string p) { try { return File.GetLastWriteTimeUtc(p); } catch { return default; } }
+    /// <summary>
+    /// Call under _configLock before writing. Picks up hand edits made since the last reload (so a
+    /// write never starts from a stale copy), then refuses if any of the files doesn't read right now:
+    /// writing would replace the player's file with the last good version. Returns the problem, or null.
+    /// </summary>
+    private static string? WriteBlocked(params string[] files)
+    {
+        if (ConfigStore.Signature() != _signature) Reload("Config files changed");
+        var bad = Problems.FirstOrDefault(p => files.Any(f => p.StartsWith(f + ":", StringComparison.OrdinalIgnoreCase)));
+        if (bad != null) Note($"Not saved: {bad} Fix or restore the file first.");
+        return bad;
+    }
+
+    /// <summary>Applies tuning now; with save, writes the global values to settings.json and the per-device-set values to the active device set's file.</summary>
+    public static void SetTuning(Tuning t, bool save)
+    {
+        Tuning = t;
+        if (!save) return;
+        lock (_configLock)
+        {
+            var blocked = WriteBlocked("settings.json", $"devicesets/{Bindings.ActiveId}.json");
+            Tuning = t;   // a reload in WriteBlocked recomposed it from the files; keep the live edit
+            if (blocked != null) return;
+            Report(ConfigStore.WriteSettings(t.Values(perDeviceSet: false), "tuning saved"), "settings.json");
+            var b = Bindings;
+            if (b.Active != null)
+            {
+                var s = b.Active.Clone();
+                s.Tuning = t.Values(perDeviceSet: true);
+                Report(ConfigStore.WriteDeviceSet(b.ActiveId, s, "tuning saved"), $"devicesets/{b.ActiveId}.json");
+            }
+            Reload("Tuning saved");
+        }
+    }
+
+    /// <summary>Make a device set active (remembered in bindings.json as the last used). Unsaved tuning edits are dropped.</summary>
+    public static void SetActiveDeviceSet(string id)
+    {
+        lock (_configLock)
+        {
+            if (WriteBlocked("bindings.json") != null) return;
+            var b = Bindings;
+            var info = b.Available.FirstOrDefault(i => i.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if (info == null) { Note($"No device set '{id}'."); return; }
+            if (info.Error != null) { Note($"Device set '{id}' can't be read ({info.Error}); fix or restore the file first."); return; }
+            var top = TopBindings.Parse(b.Top.ToJson());
+            top.ActiveDeviceSet = info.Id;
+            Report(ConfigStore.WriteTop(top, "switched to " + info.Id), "bindings.json");
+            Reload($"Device set: {info.Name}");
+        }
+    }
+
+    public static void NextDeviceSet()
+    {
+        var b = Bindings;
+        var ok = b.Available.Where(i => i.Error == null).ToList();
+        if (ok.Count < 2) return;
+        int i = ok.FindIndex(x => x.Id.Equals(b.ActiveId, StringComparison.OrdinalIgnoreCase));
+        SetActiveDeviceSet(ok[(i + 1) % ok.Count].Id);
+    }
+
+    /// <summary>Give a device (by USB id) a friendly name in the active device set; empty clears it.</summary>
+    public static void SetDeviceName(string usbId, string name)
+    {
+        if (!usbId.StartsWith("VID_", StringComparison.OrdinalIgnoreCase)) return;
+        name = name.Trim();
+        lock (_configLock)
+        {
+            if (WriteBlocked($"devicesets/{Bindings.ActiveId}.json") != null) return;
+            var b = Bindings;
+            if (b.Active == null) { Note("No device set active to keep the name in."); return; }
+            var s = b.Active.Clone();
+            foreach (var k in s.Devices.Keys.Where(k => k.Equals(usbId, StringComparison.OrdinalIgnoreCase)).ToList()) s.Devices.Remove(k);
+            if (name.Length > 0) s.Devices[usbId.ToUpperInvariant()] = name;
+            Report(ConfigStore.WriteDeviceSet(b.ActiveId, s, name.Length > 0 ? "renamed device" : "cleared device name"), $"devicesets/{b.ActiveId}.json");
+            Reload(name.Length > 0 ? $"Device {usbId} is now '{name}'" : $"Device {usbId}: name cleared");
+        }
+    }
+
+    /// <summary>Put an old version of a file back (itself versioned). rel = "bindings.json", "devicesets/x.json"...</summary>
+    public static string? RestoreVersion(string rel, string entry)
+    {
+        lock (_configLock)
+        {
+            string? path = ConfigStore.ResolveHistoryFile(rel);
+            if (path == null) return "unknown file";
+            if (VersionedFile.Restore(path, entry) is string err) return err;
+            Reload($"Restored {rel} to {entry}");
+            return null;
+        }
+    }
 
     private static void OnPolled(InputSnapshot snap)
     {
         if (++_reloadCounter >= 250) // ~1 s
         {
             _reloadCounter = 0;
-            if (Stamp(BindingsPath) != _bindingsStamp) LoadBindings();
-            if (Stamp(TuningPath) != _tuningStamp) { Tuning = Tuning.Load(TuningPath); _tuningStamp = Stamp(TuningPath); Note("tuning.json reloaded"); }
+            if (ConfigStore.Signature() != _signature) Reload("Config files changed");
         }
 
         var bindings = Bindings;
@@ -210,6 +306,7 @@ public static class Controls
         if (Pressed(bindings, snap, ButtonAction.CenterView) && active) CenterViewRequested = true;
         if (Pressed(bindings, snap, ButtonAction.ToggleCameraMode) && active) ToggleCameraModeRequested?.Invoke();
         if (Pressed(bindings, snap, ButtonAction.TeleportToPlanet) && active) RequestTeleport();
+        if (Pressed(bindings, snap, ButtonAction.NextDeviceSet) && active) NextDeviceSet();
 
         long now = Environment.TickCount64;
         float dt = _lastTicks == 0 ? 0 : Math.Min(0.1f, (now - _lastTicks) / 1000f);
@@ -227,7 +324,7 @@ public static class Controls
         State = new ControlState { Commands = cmd, Throttle = throttle };
     }
 
-    private static bool Pressed(BindingsFile b, InputSnapshot snap, string action)
+    private static bool Pressed(BindingConfig b, InputSnapshot snap, string action)
     {
         bool held = b.IsHeld(snap, action);
         _held.TryGetValue(action, out bool was);

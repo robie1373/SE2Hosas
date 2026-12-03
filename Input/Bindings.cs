@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace SE2Hosas.Input;
@@ -14,15 +15,15 @@ public static class AxisAction
 public static class ButtonAction
 {
     /// <summary>ToggleCA (computer assist) presses the game's own dampener toggle (rotation assist follows it); ToggleRotationAssist flips rotational dampening alone.</summary>
-    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", CenterView = "CenterView", ToggleCameraMode = "ToggleCameraMode", TeleportToPlanet = "TeleportToPlanet";
-    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, CenterView, ToggleCameraMode, TeleportToPlanet };
+    public const string ToggleCA = "ToggleCA", ToggleRotationAssist = "ToggleRotationAssist", ThrottleZero = "ThrottleZero", CenterView = "CenterView", ToggleCameraMode = "ToggleCameraMode", NextDeviceSet = "NextDeviceSet", TeleportToPlanet = "TeleportToPlanet";
+    public static readonly string[] All = { ToggleCA, ToggleRotationAssist, ThrottleZero, CenterView, ToggleCameraMode, NextDeviceSet, TeleportToPlanet };
 }
 
 public sealed class Binding
 {
     /// <summary>An <see cref="AxisAction"/> or <see cref="ButtonAction"/> name.</summary>
     public string Action { get; set; } = "";
-    /// <summary>Device product name (exact or substring, case-insensitive), a USB id "VID_3344&amp;PID_83EB" (exact; most robust), "XInput" for any Xbox pad, or "Keyboard".</summary>
+    /// <summary>A friendly name from the device set's Devices, a USB id "VID_3344&amp;PID_83EB" (exact; most robust), the device's Windows name (exact or substring, case-insensitive), "XInput" for any Xbox pad, or "Keyboard".</summary>
     public string Device { get; set; } = "";
     /// <summary>Which of several same-named devices (two identical sticks = 0 and 1). Ignored when DeviceGuid matches.</summary>
     public int DeviceIndex { get; set; }
@@ -40,14 +41,7 @@ public sealed class Binding
     public string Range { get; set; } = "Full";
 }
 
-public sealed class BindingSet
-{
-    public string Name { get; set; } = "";
-    public bool Enabled { get; set; } = true;
-    public List<Binding> Bindings { get; set; } = new();
-}
-
-/// <summary>Action values for one moment, merged from every enabled set.</summary>
+/// <summary>Action values for one moment, merged from the active device set and the keyboard bindings.</summary>
 public readonly struct Commands
 {
     public readonly float Forward, Right, Up, Pitch, Yaw, Roll;
@@ -55,23 +49,92 @@ public readonly struct Commands
     public bool IsZero => Forward == 0 && Right == 0 && Up == 0 && Pitch == 0 && Yaw == 0 && Roll == 0;
 }
 
-/// <summary>
-/// bindings.json next to the plugin DLL: a list of binding sets, all merged. The game keeps its own
-/// keyboard/mouse bindings; these are additions for controllers. Default sets: "Gamepad" (Xbox pad),
-/// "HOSAS A" and "HOSAS B" (empty until you bind your sticks), "Keyboard extras".
-/// </summary>
-public sealed class BindingsFile
+internal static class JsonFiles
 {
-    public int Version { get; set; } = 1;
-    public List<BindingSet> Sets { get; set; } = new();
-
-    private static readonly JsonSerializerOptions Json = new()
+    public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip,
         PropertyNameCaseInsensitive = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public static BindingsFile Defaults()
+    public static void Normalise(List<Binding>? list)
+    {
+        if (list == null) return;
+        list.RemoveAll(b => b == null);
+        foreach (var b in list) { b.Action ??= ""; b.Device ??= ""; b.Input ??= ""; b.Range ??= "Full"; }
+    }
+}
+
+/// <summary>
+/// One file in devicesets\: a complete controller setup (a pad; a HOSAS pair; two sticks and
+/// pedals...). Exactly one is active. Self-contained so it can be shared: its devices' friendly
+/// names, its bindings, and its own tuning (the per-device-set values: authority, feel, signs).
+/// </summary>
+public sealed class DeviceSet
+{
+    public string Name { get; set; } = "";
+    /// <summary>USB id ("VID_3344&amp;PID_83EB") to a friendly name, shown everywhere and usable as a binding's Device.</summary>
+    public Dictionary<string, string> Devices { get; set; } = new();
+    public List<Binding> Bindings { get; set; } = new();
+    /// <summary>This set's values for the per-device-set tuning fields; missing = default.</summary>
+    public JsonObject? Tuning { get; set; }
+
+    public static DeviceSet Parse(string json)
+    {
+        var s = JsonSerializer.Deserialize<DeviceSet>(json, JsonFiles.Options) ?? throw new JsonException("empty file");
+        s.Name ??= "";
+        s.Devices ??= new();
+        foreach (var k in s.Devices.Where(kv => kv.Key == null || string.IsNullOrWhiteSpace(kv.Value)).Select(kv => kv.Key).ToList()) s.Devices.Remove(k);
+        s.Bindings ??= new();
+        JsonFiles.Normalise(s.Bindings);
+        return s;
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, JsonFiles.Options);
+    public DeviceSet Clone() => Parse(ToJson());
+}
+
+/// <summary>
+/// bindings.json, the top level: which device set is active (the last one picked; the file stem in
+/// devicesets\) and the keyboard keys for plugin-only actions, which work with every device set.
+/// Switching device sets writes only this file, so device-set files change only when their
+/// bindings or tuning do.
+/// </summary>
+public sealed class TopBindings
+{
+    public const int CurrentVersion = 3;
+    public int Version { get; set; } = CurrentVersion;
+    public string ActiveDeviceSet { get; set; } = "";
+    public List<Binding> Keyboard { get; set; } = new();
+
+    public static TopBindings Parse(string json)
+    {
+        var t = JsonSerializer.Deserialize<TopBindings>(json, JsonFiles.Options) ?? throw new JsonException("empty file");
+        if (t.Version != CurrentVersion) throw new JsonException($"format version {t.Version}; this build reads version {CurrentVersion} (see the README)");
+        t.ActiveDeviceSet ??= "";
+        t.Keyboard ??= new();
+        JsonFiles.Normalise(t.Keyboard);
+        return t;
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, JsonFiles.Options);
+
+    public static TopBindings Defaults() => new()
+    {
+        ActiveDeviceSet = "xbox-pad",
+        Keyboard =
+        {
+            new Binding { Action = ButtonAction.CenterView, Device = "Keyboard", Input = "Numpad5", Deadzone = 0f },
+            new Binding { Action = ButtonAction.TeleportToPlanet, Device = "Keyboard", Input = "Numpad9", Deadzone = 0f },
+            new Binding { Action = ButtonAction.ToggleRotationAssist, Device = "Keyboard", Input = "Shift+Z", Deadzone = 0f },
+        },
+    };
+}
+
+/// <summary>The built-in device sets, written to devicesets\ only on the very first run.</summary>
+public static class BuiltInDeviceSets
+{
+    public static IEnumerable<(string Id, DeviceSet Set)> All()
     {
         Binding X(string action, string input, bool invert = false, float scale = 1f, float dz = 0.08f, float expo = 0.25f) =>
             new() { Action = action, Device = "XInput", Input = input, Invert = invert, Scale = scale, Deadzone = dz, Expo = expo };
@@ -79,83 +142,106 @@ public sealed class BindingsFile
             new() { Action = action, Device = "Pro Controller", Input = input, Invert = invert, Deadzone = 0.08f, Expo = 0.25f };
         Binding PB(string action, string input, float scale = 1f) =>
             new() { Action = action, Device = "Pro Controller", Input = input, Scale = scale, Deadzone = 0f, Expo = 0f };
-        return new BindingsFile
+        const string L = "VID_3344&PID_83EB", R = "VID_3344&PID_03EB";   // Virpil WarBRD-D left / right
+        Binding V(string action, string dev, string input, float dz = 0.03f, float expo = 0f) =>
+            new() { Action = action, Device = dev, Input = input, Deadzone = dz, Expo = expo };
+        Binding VB(string action, string dev, string input) => new() { Action = action, Device = dev, Input = input, Deadzone = 0f };
+
+        yield return ("xbox-pad", new DeviceSet
         {
-            Sets =
+            Name = "Xbox pad",
+            Bindings =
             {
-                new BindingSet
-                {
-                    Name = "Gamepad",
-                    Bindings =
-                    {
-                        X(AxisAction.Forward, "LeftY"),
-                        X(AxisAction.Yaw, "LeftX"),
-                        X(AxisAction.Pitch, "RightY", invert: true),   // pull back = nose up
-                        X(AxisAction.Roll, "RightX"),
-                        X(AxisAction.Up, "RT", dz: 0.02f, expo: 0f),
-                        X(AxisAction.Up, "LT", scale: -1f, dz: 0.02f, expo: 0f),
-                        X(AxisAction.Right, "RB", expo: 0f),
-                        X(AxisAction.Right, "LB", scale: -1f, expo: 0f),
-                        X(ButtonAction.ToggleCA, "Back"),
-                        X(ButtonAction.ThrottleZero, "LS"),
-                        X(ButtonAction.CenterView, "RS"),
-                    },
-                },
-                new BindingSet
-                {
-                    Name = "Pro Controller (8BitDo Nintendo mode)",
-                    Bindings =
-                    {
-                        P(AxisAction.Forward, "Y", invert: true), P(AxisAction.Yaw, "X"), P(AxisAction.Pitch, "RY"), P(AxisAction.Roll, "RX"),
-                        PB(AxisAction.Up, "Button8"), PB(AxisAction.Up, "Button7", -1f),
-                        PB(AxisAction.Right, "Button6"), PB(AxisAction.Right, "Button5", -1f),
-                        PB(ButtonAction.ToggleCA, "Button9"), PB(ButtonAction.ThrottleZero, "Button11"), PB(ButtonAction.CenterView, "Button12"),
-                    },
-                },
-                new BindingSet { Name = "HOSAS A" },
-                new BindingSet { Name = "HOSAS B" },
-                new BindingSet
-                {
-                    Name = "Keyboard extras",
-                    Bindings =
-                    {
-                        new Binding { Action = ButtonAction.ToggleCA, Device = "Keyboard", Input = "Numpad0", Deadzone = 0 },
-                        new Binding { Action = ButtonAction.CenterView, Device = "Keyboard", Input = "Numpad5", Deadzone = 0 },
-                        new Binding { Action = ButtonAction.TeleportToPlanet, Device = "Keyboard", Input = "Numpad9", Deadzone = 0 },
-                        new Binding { Action = ButtonAction.ToggleRotationAssist, Device = "Keyboard", Input = "Shift+Z", Deadzone = 0 },
-                    },
-                },
+                X(AxisAction.Forward, "LeftY"),
+                X(AxisAction.Yaw, "LeftX"),
+                X(AxisAction.Pitch, "RightY", invert: true),   // pull back = nose up
+                X(AxisAction.Roll, "RightX"),
+                X(AxisAction.Up, "RT", dz: 0.02f, expo: 0f),
+                X(AxisAction.Up, "LT", scale: -1f, dz: 0.02f, expo: 0f),
+                X(AxisAction.Right, "RB", expo: 0f),
+                X(AxisAction.Right, "LB", scale: -1f, expo: 0f),
+                X(ButtonAction.ToggleCA, "Back"),
+                X(ButtonAction.ThrottleZero, "LS"),
+                X(ButtonAction.CenterView, "RS"),
             },
-        };
-    }
-
-    public static BindingsFile Load(string path, out string? error)
-    {
-        error = null;
-        try
+        });
+        yield return ("virpil-warbrd-hosas", new DeviceSet
         {
-            if (File.Exists(path))
-                return JsonSerializer.Deserialize<BindingsFile>(File.ReadAllText(path), Json) ?? Defaults();
-        }
-        catch (Exception ex) { error = ex.Message; return Defaults(); }
-        var d = Defaults();
-        d.Save(path);
-        return d;
+            Name = "Virpil WarBRD-D HOSAS",
+            Devices = { [L] = "Left VPC WarBRD-D", [R] = "Right VPC WarBRD-D" },
+            Bindings =
+            {
+                V(AxisAction.Pitch, R, "Y", expo: 0.2f), V(AxisAction.Roll, R, "X", expo: 0.2f), V(AxisAction.Yaw, R, "Z", 0.05f, 0.2f),
+                VB(ButtonAction.CenterView, R, "Button12"), VB(ButtonAction.ToggleCameraMode, R, "Button30"),
+                V(AxisAction.Forward, L, "Y"), V(AxisAction.Right, L, "X"), V(AxisAction.Up, L, "Z", 0.05f),
+                VB(ButtonAction.ToggleCA, L, "Button30"),
+            },
+        });
+        yield return ("8bitdo-pro-controller", new DeviceSet
+        {
+            Name = "8BitDo Pro Controller (Nintendo mode)",
+            Bindings =
+            {
+                P(AxisAction.Forward, "Y", invert: true), P(AxisAction.Yaw, "X"), P(AxisAction.Pitch, "RY"), P(AxisAction.Roll, "RX"),
+                PB(AxisAction.Up, "Button8"), PB(AxisAction.Up, "Button7", -1f),
+                PB(AxisAction.Right, "Button6"), PB(AxisAction.Right, "Button5", -1f),
+                PB(ButtonAction.ToggleCA, "Button9"), PB(ButtonAction.ThrottleZero, "Button11"), PB(ButtonAction.CenterView, "Button12"),
+            },
+        });
     }
+}
 
-    public void Save(string path)
+/// <summary>A device-set file as found on disk: its id (file stem), name, and the error if it couldn't be read.</summary>
+public sealed record DeviceSetInfo(string Id, string Name, string? Error);
+
+/// <summary>
+/// What the input thread evaluates: the keyboard bindings plus the active device set. Immutable once
+/// built; changes build a new one.
+/// </summary>
+public sealed class BindingConfig
+{
+    public static readonly BindingConfig Empty = new(new TopBindings(), null, "", new());
+
+    public TopBindings Top { get; }
+    public DeviceSet? Active { get; }
+    public string ActiveId { get; }
+    public IReadOnlyList<DeviceSetInfo> Available { get; }
+    private readonly List<Binding> _live;
+
+    public BindingConfig(TopBindings top, DeviceSet? active, string activeId, List<DeviceSetInfo> available)
     {
-        try { File.WriteAllText(path, JsonSerializer.Serialize(this, Json)); } catch { }
+        Top = top; Active = active; ActiveId = activeId; Available = available;
+        _live = top.Keyboard.Concat(active?.Bindings ?? new()).ToList();
     }
 
-    public string[] KeyboardKeys() => Sets.Where(s => s.Enabled).SelectMany(s => s.Bindings)
-        .Where(b => b.Device != null && b.Input != null && b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase)).Select(b => b.Input).Distinct().ToArray();
+    public IReadOnlyList<Binding> Live => _live;
+
+    public string[] KeyboardKeys() => _live
+        .Where(b => b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase)).Select(b => b.Input).Distinct().ToArray();
+
+    // ---- device names (from the active device set) -----------------------------------------
+
+    public string? FriendlyName(string usbId)
+    {
+        if (string.IsNullOrEmpty(usbId) || Active == null) return null;
+        foreach (var kv in Active.Devices)
+            if (kv.Key.Equals(usbId, StringComparison.OrdinalIgnoreCase)) return kv.Value;
+        return null;
+    }
+
+    private string? UsbIdForFriendlyName(string name)
+    {
+        if (Active == null) return null;
+        foreach (var kv in Active.Devices)
+            if (kv.Value.Equals(name, StringComparison.OrdinalIgnoreCase)) return kv.Key;
+        return null;
+    }
 
     // ---- evaluation ------------------------------------------------------------------------
 
-    public static DeviceSnapshot? FindDevice(InputSnapshot snap, Binding b)
+    public DeviceSnapshot? FindDevice(InputSnapshot snap, Binding b)
     {
-        if (b.Device == null || b.Input == null || b.Action == null) return null;
+        if (b.Device.Length == 0 || b.Input.Length == 0) return null;
         if (b.DeviceGuid is { Length: > 0 } guid)
             foreach (var d in snap.Devices)
                 if (d.Id.EndsWith(guid, StringComparison.OrdinalIgnoreCase)) return d;
@@ -163,11 +249,12 @@ public sealed class BindingsFile
             return snap.Devices.Where(d => d.Kind == "XInput").Skip(b.DeviceIndex).FirstOrDefault();
         if (b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase))
             return snap.Devices.FirstOrDefault(d => d.Kind == "Keyboard");
-        if (b.Device.StartsWith("VID_", StringComparison.OrdinalIgnoreCase))
-            return snap.Devices.Where(d => d.UsbId.Equals(b.Device, StringComparison.OrdinalIgnoreCase)).Skip(b.DeviceIndex).FirstOrDefault();
-        var exact = snap.Devices.Where(d => d.Name.Equals(b.Device, StringComparison.OrdinalIgnoreCase)).ToList();
+        string device = UsbIdForFriendlyName(b.Device) ?? b.Device;
+        if (device.StartsWith("VID_", StringComparison.OrdinalIgnoreCase))
+            return snap.Devices.Where(d => d.UsbId.Equals(device, StringComparison.OrdinalIgnoreCase)).Skip(b.DeviceIndex).FirstOrDefault();
+        var exact = snap.Devices.Where(d => d.Name.Equals(device, StringComparison.OrdinalIgnoreCase)).ToList();
         if (exact.Count == 0)
-            exact = snap.Devices.Where(d => d.Name.Contains(b.Device, StringComparison.OrdinalIgnoreCase)).ToList();
+            exact = snap.Devices.Where(d => d.Name.Contains(device, StringComparison.OrdinalIgnoreCase)).ToList();
         return exact.FirstOrDefault(d => d.SameNameIndex == b.DeviceIndex) ?? (b.DeviceIndex == 0 ? exact.FirstOrDefault() : null);
     }
 
@@ -189,47 +276,36 @@ public sealed class BindingsFile
     public Commands Evaluate(InputSnapshot snap)
     {
         Span<float> acc = stackalloc float[AxisAction.All.Length];
-        foreach (var set in Sets)
+        foreach (var b in _live)
         {
-            if (!set.Enabled) continue;
-            foreach (var b in set.Bindings)
-            {
-                int i = Array.IndexOf(AxisAction.All, b.Action);
-                if (i < 0) continue;
-                var dev = FindDevice(snap, b);
-                if (dev != null && dev.TryGet(b.Input, out float raw))
-                    acc[i] += Shape(b, raw);
-            }
+            int i = Array.IndexOf(AxisAction.All, b.Action);
+            if (i < 0) continue;
+            var dev = FindDevice(snap, b);
+            if (dev != null && dev.TryGet(b.Input, out float raw))
+                acc[i] += Shape(b, raw);
         }
         for (int i = 0; i < acc.Length; i++) acc[i] = Math.Clamp(acc[i], -1f, 1f);
         return new Commands(acc[0], acc[1], acc[2], acc[3], acc[4], acc[5]);
     }
 
-    /// <summary>True if a controller that an enabled binding uses is connected (keyboard bindings don't count).</summary>
+    /// <summary>True if a controller that the active device set uses is connected (keyboard bindings don't count).</summary>
     public bool AnyControllerConnected(InputSnapshot snap)
     {
-        foreach (var set in Sets)
-        {
-            if (!set.Enabled) continue;
-            foreach (var b in set.Bindings)
-                if (b.Device != null && !b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && FindDevice(snap, b) != null)
-                    return true;
-        }
+        if (Active == null) return false;
+        foreach (var b in Active.Bindings)
+            if (!b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && FindDevice(snap, b) != null)
+                return true;
         return false;
     }
 
     /// <summary>True if any binding for this button action is held.</summary>
     public bool IsHeld(InputSnapshot snap, string action)
     {
-        foreach (var set in Sets)
+        foreach (var b in _live)
         {
-            if (!set.Enabled) continue;
-            foreach (var b in set.Bindings)
-            {
-                if (b.Action != action) continue;
-                var dev = FindDevice(snap, b);
-                if (dev != null && dev.TryGet(b.Input, out float raw) && MathF.Abs(raw) > 0.5f) return true;
-            }
+            if (b.Action != action) continue;
+            var dev = FindDevice(snap, b);
+            if (dev != null && dev.TryGet(b.Input, out float raw) && MathF.Abs(raw) > 0.5f) return true;
         }
         return false;
     }

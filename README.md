@@ -1,6 +1,6 @@
 # SE2Hosas
 
-Fly ships in **Space Engineers 2** with a gamepad, HOSAS, HOTAS or HOSTAS, using an Elite-style
+Fly ships in **Space Engineers 2** with a gamepad, HOSAS, HOTAS or HOSTAS, using a
 flight-assist model (FA-on) or full Newtonian flight (FA-off).
 
 Space Engineers 2 only supports keyboard and mouse. SE2Hosas is a game plugin that reads Xbox-style
@@ -76,7 +76,7 @@ controller flight needs on top.
 
 ### Adds
 
-- **FA-on / FA-off flight model** in the style of Elite Dangerous: FA-on turns stick deflection
+- **FA-on / FA-off flight model**: FA-on turns stick deflection
   into a target velocity and turn rate; FA-off is fully Newtonian, in rotation as well as
   translation.
 - **Rotation assist as its own switch** (Shift+Z), so you can drift and rotate freely with

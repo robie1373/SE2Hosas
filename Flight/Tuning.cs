@@ -80,6 +80,9 @@ public sealed class Tuning
     [Description("SE1-style two-stage dampeners in gravity: first Z press keeps altitude hold (vertical speed relative to the planet held, forward/lateral Newtonian), second press turns all translation assist off, third turns it back on. Off = Z is a plain on/off toggle (current SE2 vanilla).")]
     public bool TwoStageDampeners { get; set; } = true;
 
+    [Description("Velocity HUD: while the plugin flies, a panel shows the ship's velocity split along the cockpit's axes (forward / right / up, m/s, signed) and, in gravity, the climb rate. Makes CA-off flyable: it tells you which thrusters to fire.")]
+    public bool VelocityHud { get; set; } = true;
+
     [Description("Dev aid (TeleportToPlanet, Numpad 9): height in metres above the nearest planet's highest hills to drop the ship, straight 'above' where it is now.")]
     public float TeleportAltitude { get; set; } = 2000f;
 

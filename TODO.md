@@ -74,6 +74,29 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
       capture-all context is starving gameplay input. While so, sticks are zeroed and plugin buttons
       ignored. Game: buttons are not paused (the game's input handles menus itself).
       First attempt (ScreenManager._setLowerInputBlocking) was wrong: it stays true in the world.
+- [ ] **Altitude hold sinks** (found 2026-12-04, hydrogen starter ship, 1 g): dampeners stage 2
+      settled into a steady ~16 m/s sink, as if half the commanded thrust landed (CA on hovers
+      fine). Workaround built and verified (holds height): an integral term on vertical speed
+      (FlightModel). Root cause open:
+      the game's gravity handling differs with its dampeners off (ThrustComponent.ComputeThrust
+      edits CustomGravity only when dampening is on; we already need GravityCompensation = 2).
+- [x] **No menu opens after the dev teleport?** (2026-12-04; NOT a plugin bug: the player was in
+      spectator mode. Character back via the game's spectator controls -> in a ship, in gravity,
+      after a teleport, the terminal opens. Verified.): after a Numpad 9 teleport, G and the
+      stick's Game:TerminalScreen logged "OpenTerminal requested" but no screen appeared; the server
+      logged a GridGroup "already replicated in another hierarchy" assertion. Suspect the teleport
+      (moves the server copy directly). Test: menus before and after a teleport.
+      Update: after a restart the terminal still fails for that ship before any teleport (Escape
+      works). Assertion stack is all game code: StreamedControlPanelSessionComponent.
+      AttachControlPanelList -> replicating the ship's GridGroup fails ("already replicated in
+      another hierarchy"). The terminal last opened at 11:06:31, broke after the 11:06:51 teleport,
+      and the state survived the save. The teleport uses the game's own EntityAdmin.TeleportEntity.
+      Next: fresh ship, terminal OK? teleport it, terminal still OK?
+      Likely real cause (same day): fresh copies of any ship fail too, and the player flies through
+      blocks. The game log names the interactor as Spectator_ClientComposite (entity 60:1) for the
+      whole session: the player was in spectator mode with no character, and opening a ship's
+      terminal from spectator fails inside the game. Not the plugin, probably not the teleport.
+      Check: get a character back (respawn), then terminal.
 - [ ] 8BitDo Pro Controller is noisy on the HOSAS PC (sticks pegged at -1, buttons flicker, mappings
       differ from the old PC); its set is disabled. Investigate connection mode / Steam Input.
 
@@ -112,6 +135,22 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
       speed. Settable cap (bindable up/down or a lever), with a detent at 20 m/s.
 - [ ] Velocity vectors HUD (priority 2; makes CA-off flyable): signed velocity components relative to (1) locked target, (2) entity under the
       reticle, (3) the planet whose gravity the grid is in, (4) world origin, in that priority.
+  - [ ] First cut built 2026-12-03, testing (Game\VelocityHud.cs): overlay panel right of the
+        reticle, forward / right / up along the cockpit's axes + climb rate in gravity + speed,
+        reference = world/planet (planets don't move). Shown only while the plugin flies and no
+        menu is open; `VelocityHud` global setting. 10 Hz from the flight hook's telemetry.
+        First launch went to a black screen: the HUD touched Avalonia's Dispatcher.UIThread before
+        the game's UI existed (makes a dead dispatcher). Fixed: the timer starts from the 1 Hz tick
+        once the main window exists.
+        Table version verified 2026-12-03 (CA on, CA off, hides in the G terminal; climb untested,
+        needs a planet). User asked for something graphical: now a 3D axis gizmo (ship axes from
+        behind/above, amber velocity arrow + floor shadow, components at axis tips, gravity "g"
+        arrow, 20 m/s floor ring), moved right of the game's right-hand bracket. Gizmo verified
+        2026-12-04 (CA on, CA off, menu hide, g arrow and climb in gravity). Then: moved further right
+        (overlapped the game's ALT box) and zooms in when every component is under 5 m/s (inner ring
+        = 2 m/s, label turns amber; zooms out past 6 m/s). Verified 2026-12-04.
+  - [ ] Next: locked target and entity-under-reticle references (needs game research), hide when
+        the game's UI is hidden, maybe a velocity-vector marker (prograde) in world space.
 - [ ] Own per-grid gyro / thruster power controls; switch to the game's own when SE2 adds them.
 
 ## Done

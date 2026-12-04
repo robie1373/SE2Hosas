@@ -21,8 +21,14 @@ Developed on a Virpil WarBRD-D HOSAS; the 8BitDo pad is secondary.
   remembered), history list refresh, in-game page (opens, blocks flight/mouse, cursor, search,
   Escape), Game:TerminalScreen on L Button7 (the user's Virpil set now has this binding), menu
   pause (G terminal and pause menu stop sticks and plugin buttons; Button7 still closes the terminal).
-- Next after commit: velocity vectors HUD (priority 2), then the real editable settings page
-  (listen for input, save versioned, axis rows, pause-menu button).
+- Velocity HUD first cut built (Game\VelocityHud.cs, uncommitted), testing. Trap hit: touching
+  Dispatcher.UIThread before the game's main window exists = black screen (no error logged);
+  the HUD now starts from the 1 Hz tick once MainWindow is non-null. Table version passed CA on/off
+  and menu hide; replaced (user's ask) by a 3D axis gizmo (VelocityGizmo, custom Render), verified
+  2026-12-04, low-speed zoom verified. Altitude hold sank; integral-term workaround verified, root
+  cause open (TODO Bugs). "Terminal won't open" was the player stuck in spectator mode, not us:
+  the game log's "Interactor Comp: ...Spectator_ClientComposite" is the tell. Then the real editable
+  settings page (listen for input, save versioned, axis rows, pause-menu button).
 
 Design, as decided with the user:
 - With a bound controller connected the plugin flies; the mouse is camera only (look around, never

@@ -416,6 +416,9 @@ internal static class ShipControl
         if (++_telemetryCounter >= 6)
         {
             _telemetryCounter = 0;
+            Vector3 vc = Quaternion.Inverse(s.CockpitToGrid) * s.Velocity;   // cockpit frame: -Z forward
+            float g = s.Gravity.Length();
+            Vector3 gc = Quaternion.Inverse(s.CockpitToGrid) * s.Gravity;
             Controls.Ship = new Telemetry
             {
                 Piloting = true, Speed = s.Velocity.Length(), AngularSpeed = s.AngularVelocity.Length(), Mass = s.Mass,
@@ -425,6 +428,9 @@ internal static class ShipControl
                 Accel = $"fwd {Div(s.ThrustNegative.Z, s.Mass):0.0} · back {Div(s.ThrustPositive.Z, s.Mass):0.0} · right {Div(s.ThrustPositive.X, s.Mass):0.0} · up {Div(s.ThrustPositive.Y, s.Mass):0.0} m/s²",
                 TurnAccel = $"pitch {o.TurnAccel.X:0.00} · yaw {o.TurnAccel.Y:0.00} · roll {o.TurnAccel.Z:0.00} rad/s²",
                 TurnRateMax = $"pitch {o.TurnRateMax.X:0.00} · yaw {o.TurnRateMax.Y:0.00} · roll {o.TurnRateMax.Z:0.00} rad/s",
+                VelForward = -vc.Z, VelRight = vc.X, VelUp = vc.Y,
+                Climb = g > 0.05f ? -Vector3.Dot(s.Velocity, s.Gravity) / g : float.NaN,
+                DownForward = g > 0.05f ? -gc.Z / g : 0, DownRight = g > 0.05f ? gc.X / g : 0, DownUp = g > 0.05f ? gc.Y / g : 0,
             };
         }
     }

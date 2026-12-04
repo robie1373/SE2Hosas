@@ -55,6 +55,10 @@ internal static class Hooks
         // the core's reference check, so nothing to resolve here.
         GameActions = Feature.Define("Controller buttons press any game control (Game:<action> bindings)", _ => GameInput.Start());
 
+        // Reads the flight hook's telemetry; draws on the game's Avalonia overlay layer (public API).
+        // Started from Tick once the game's main window exists (see VelocityHud.TryStart).
+        Hud = Feature.Define("Velocity HUD", _ => { }, Flight);
+
         Menus = Feature.Define("Sticks and plugin buttons pause while a game menu is open", f =>
         {
             MenuBlocking.PossibleField = f.NeedField(typeof(Keen.VRage.Input.GameInputProcessorComponent), "_possibleActions");
@@ -67,7 +71,7 @@ internal static class Hooks
         });
     }
 
-    public static Feature GameActions = null!, SettingsPage = null!, Menus = null!;
+    public static Feature GameActions = null!, SettingsPage = null!, Menus = null!, Hud = null!;
 
     public static Feature Camera = null!;
 
@@ -81,5 +85,6 @@ internal static class Hooks
             ShipControl.Tick();
             ShipControl.ClearTelemetryIfIdle();
         });
+        Hud.Run(VelocityHud.TryStart);
     }
 }

@@ -56,6 +56,11 @@ public static class FlightModel
 {
     public const float Dt = 1f / 60f;
 
+    // Altitude hold's integral term (m/s², along "down"). Only one piloted grid at a time, and Compute
+    // runs on the server physics thread only, so a static is enough.
+    private static float _altIntegral;
+    private static bool _altIntegralUsed;
+
     public static FlightOutput Compute(in ShipState s, in Commands c, float throttle, TranslationAssist translation, bool rotationAssist, Tuning t)
     {
         var o = new FlightOutput();
@@ -88,6 +93,7 @@ public static class FlightModel
         Vector3 turn = Clamp1(q * turnCockpit + gameTurnCmd);
 
         float gLen = s.Gravity.Length();
+        _altIntegralUsed = false;
         if (translation == TranslationAssist.AltitudeHold && gLen > 0.05f)
         {
             // Newtonian across the gravity direction; along it, stick = fraction of top vertical speed
@@ -99,7 +105,14 @@ public static class FlightModel
             float upCmd = Math.Clamp(moveCockpit.Y + Vector3.Dot(s.GameMovement, cockpitUp), -1f, 1f);
             float vTargetDown = upCmd * t.VerticalSpeedScale * vMax * Vector3.Dot(cockpitUp, down);
             float vDown = Vector3.Dot(s.Velocity, down);
-            float fDown = (vTargetDown - vDown) * t.VelocityGain * s.Mass + gLen * s.Mass * -t.GravityCompensation;
+            // Integral term: with the game's dampeners off, the ship sank at a steady ~16 m/s although
+            // the proportional term asked for enough thrust (2026-12-04; the game's gravity handling
+            // differs with dampeners off, root cause not found yet). The integral builds the missing
+            // thrust until the vertical speed error is gone. Clamped to 3 g, bled off when leaving.
+            float err = vTargetDown - vDown;
+            _altIntegral = Math.Clamp(_altIntegral + err * t.VelocityGain * 0.6f * Dt, -3f * 9.81f, 3f * 9.81f);
+            _altIntegralUsed = true;
+            float fDown = (err * t.VelocityGain + _altIntegral) * s.Mass + gLen * s.Mass * -t.GravityCompensation;
             Vector3 force = newton - down * Vector3.Dot(newton, down) + down * fDown;
             o.Force = ClampThrust(force, s.ThrustPositive * t.ThrustAuthority, s.ThrustNegative * t.ThrustAuthority);
         }
@@ -117,6 +130,7 @@ public static class FlightModel
             Vector3 force = a * s.Mass - s.Gravity * (s.Mass * t.GravityCompensation);
             o.Force = ClampThrust(force, s.ThrustPositive * t.ThrustAuthority, s.ThrustNegative * t.ThrustAuthority);
         }
+        if (!_altIntegralUsed) _altIntegral = 0;
         o.Force += s.ThrustOverride;
 
         if (!rotationAssist)

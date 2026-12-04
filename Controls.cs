@@ -29,6 +29,17 @@ public sealed class Telemetry
     public string Accel { get; init; } = "";
     public string TurnAccel { get; init; } = "";
     public string TurnRateMax { get; init; } = "";
+
+    // Velocity HUD: velocity relative to world space (planets don't move), split along the cockpit's
+    // axes (m/s; + = forward / right / up), and the climb rate along gravity (NaN outside gravity).
+    public float VelForward { get; init; }
+    public float VelRight { get; init; }
+    public float VelUp { get; init; }
+    public float Climb { get; init; } = float.NaN;
+    // Gravity's "down" as a unit vector along the cockpit's axes (all 0 outside gravity).
+    public float DownForward { get; init; }
+    public float DownRight { get; init; }
+    public float DownUp { get; init; }
 }
 
 /// <summary>

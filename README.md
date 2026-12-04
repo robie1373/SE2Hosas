@@ -45,6 +45,13 @@ mouse becomes a look-around camera. Unplug your controllers and the game is plai
   and gyros get it there. It's proportional: a small deflection asks for a small speed, full
   deflection for the ship's top speed. Let go and the ship stops. Holds altitude in gravity.
 - **CA-off**: Newtonian. The stick is raw thrust and torque; nothing damps; momentum is yours.
+- **Velocity HUD** (being tested): a small 3D axis gizmo right of the reticle, like the axes widget
+  of a 3D modelling program. The ship's axes (forward blue, right red, up green) seen from behind
+  and above, your velocity as an amber arrow with its shadow on the floor, and the signed m/s of
+  each component at the axis tips, so you know which thrusters to fire with CA off. Arrow length
+  eases out: half way = 20 m/s (the inner floor ring). Below 5 m/s on every axis it zooms in
+  (inner ring = 2 m/s, its label turns amber) for fine positioning. In gravity a faint "g" arrow shows which
+  way is down, plus your climb rate.
 - **Two-stage dampeners in gravity**, SE1-style: on → altitude hold → off.
 - **Ship as built**: turn rates and acceleration come from the grid's actual gyros, thrusters and
   mass, and update live as blocks are added, damaged or switched off.
@@ -405,6 +412,7 @@ designed). A few you may want:
 |---|---|---|---|
 | `Enabled` | Global | Master switch. Off = vanilla flight | on |
 | `TwoStageDampeners` | Global | ON → ALT HOLD → OFF in gravity; off = plain on/off | on |
+| `VelocityHud` | Global | Show the velocity gizmo (forward / right / up, gravity and climb rate) while the plugin flies | on |
 | `RequireController` | Global | Fly with the plugin only while a bound controller is connected; otherwise vanilla | on |
 | `TeleportAltitude` | Global | Height for the Numpad 9 dev teleport (metres) | `2000` |
 | `ThrustAuthority` / `TorqueAuthority` | Device set | Share of the ship's thrusters / gyro torque the controls may use | `1` |

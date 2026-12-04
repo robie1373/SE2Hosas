@@ -192,7 +192,7 @@ you plug it in or switch back on the tuning page.
 | Z | Dampeners / computer assist (the game's own key; see [Computer Assist](#computer-assist-ca)) |
 | Shift+Z | Toggle rotation assist on its own |
 | Numpad 5 | Center view (mouse look back on the nose) |
-| Numpad 8 | Open the in-game controller settings page (test, read-only; works even with no controller; Escape closes it). Rebind by giving `OpenControllerSettings` a binding |
+| Numpad 8 | Open the in-game controller settings page (click a slot, press a button to bind it; works even with no controller; Escape closes it). Rebind by giving `OpenControllerSettings` a binding |
 | Numpad 9 | Dev aid: drop the ship 2 km above the nearest planet's highest hills (uses the game's admin teleport; not yet verified in every setup) |
 
 The plugin only adds keys for things the game has no key for. Game controls (Z, V, ...) stay on
@@ -249,10 +249,21 @@ held while you hold it. The game only presses actions that have a key in its own
 Controls, and only where that key would work (a ship control does nothing on foot). `ToggleCA`
 (Z) and `ToggleCameraMode` (V) keep their own built-in actions.
 
-**In-game controller settings page** (test, read-only): Numpad 8 opens a full-screen page listing
+**In-game controller settings page** (being tested): Numpad 8 opens a full-screen page listing
 the game's controls by category with their keys and your active device set's two controller
-bindings, plus a search box. While it's open the ship ignores the sticks; Escape closes it. Editing bindings there, and a button in the pause menu, come next. Keyboard and mouse keys stay
-on the game's own Settings > Controls page.
+bindings, plus a search box. While it's open the ship ignores the sticks; Escape closes it.
+- **Bind:** click a Controller 1 or Controller 2 slot, then press the button you want on a
+  controller of the active device set (buttons already held when you click are ignored until
+  released). On the axis rows (Forward, Right, Up, Pitch, Yaw, Roll) move the axis instead,
+  toward the positive direction (forward, right, up, nose up, nose right, right wing down);
+  pushing it the other way saves it inverted. Click the slot again to cancel; 10 s timeout.
+- **Clear:** right-click a slot.
+- Every change is saved at once into the device-set file (the old version is kept in `history\`)
+  and takes effect immediately. Replacing a slot keeps its deadzone, expo, scale and range. A slot
+  past the end becomes the action's next binding. If the input is already used by another action,
+  the page says so (it still saves; both actions fire).
+- Not yet: editing deadzone / expo / invert on the page, binding a button to an axis action, and
+  a button in the pause menu. Keyboard and mouse keys stay on the game's own Settings > Controls page.
 
 ## Binding a HOSAS, HOTAS or other stick
 

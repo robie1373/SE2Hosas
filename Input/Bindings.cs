@@ -22,6 +22,29 @@ public static class ButtonAction
     public const string OpenControllerSettingsDefaultKey = "Numpad8";
 }
 
+/// <summary>Display names for the plugin's own actions (settings page); the id stays what the files use.</summary>
+public static class ActionLabels
+{
+    public static string For(string action) => action switch
+    {
+        AxisAction.Forward => "Forward / Backward axis",
+        AxisAction.Right => "Strafe Right / Left axis",
+        AxisAction.Up => "Up / Down axis",
+        AxisAction.Pitch => "Pitch axis (nose up / down)",
+        AxisAction.Yaw => "Yaw axis (nose right / left)",
+        AxisAction.Roll => "Roll axis (right wing down / up)",
+        ButtonAction.ToggleCA => "Toggle Computer Assist (dampeners)",
+        ButtonAction.ToggleRotationAssist => "Toggle rotation assist",
+        ButtonAction.ThrottleZero => "Throttle to zero",
+        ButtonAction.CenterView => "Center view on the nose",
+        ButtonAction.ToggleCameraMode => "Toggle 1st / 3rd person",
+        ButtonAction.NextDeviceSet => "Next device set",
+        ButtonAction.TeleportToPlanet => "Dev: teleport above the nearest planet",
+        ButtonAction.OpenControllerSettings => "Open controller settings",
+        _ => action,
+    };
+}
+
 /// <summary>
 /// Any of the game's own input actions, pressed as if its key was: Action = "Game:" + the action's
 /// internal name (shown on the in-game controller settings page), e.g. "Game:ToggleLights".
@@ -324,6 +347,18 @@ public sealed class BindingConfig
             if (!b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && FindDevice(snap, b) != null)
                 return true;
         return false;
+    }
+
+    /// <summary>Other actions in the active set already using the same device input as nb (resolved against snap).</summary>
+    public IEnumerable<string> ActionsUsing(InputSnapshot snap, Binding nb, string exceptAction)
+    {
+        var dev = FindDevice(snap, nb);
+        if (dev == null || Active == null) yield break;
+        foreach (var x in Active.Bindings)
+            if (!x.Action.Equals(exceptAction, StringComparison.OrdinalIgnoreCase)
+                && x.Input.Equals(nb.Input, StringComparison.OrdinalIgnoreCase)
+                && ReferenceEquals(FindDevice(snap, x), dev))
+                yield return x.Action;
     }
 
     /// <summary>True if any binding for this button action is held.</summary>

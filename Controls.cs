@@ -291,8 +291,106 @@ public static class Controls
         }
     }
 
+    // ---- editing bindings from the in-game settings page --------------------------------------
+
+    private static BindingCapture? _capture;          // guarded by _captureLock
+    private static readonly object _captureLock = new();
+
+    /// <summary>
+    /// Listen for the next press (button, or axis move when axis is true) on a controller of the
+    /// active device set; done runs once on the input thread with the result. A new listen cancels
+    /// the old one.
+    /// </summary>
+    public static void StartCapture(bool axis, Action<CaptureResult> done)
+    {
+        var snap = InputDevices.Current;
+        var b = Bindings;
+        CancelCapture();
+        if (b.Active == null) { done(new CaptureResult(null, "No device set is active.")); return; }
+        // Devices of the active set only (one set at a time): named in its Devices, used by one of
+        // its bindings, or any Xbox pad when the set uses XInput. An empty set takes any controller.
+        bool usesXInput = b.Active.Bindings.Any(x => x.Device.Equals("XInput", StringComparison.OrdinalIgnoreCase));
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in snap.Devices)
+        {
+            if (d.Kind == "Keyboard") continue;
+            bool inSet = b.Active.Bindings.Count == 0
+                || (usesXInput && d.Kind == "XInput")
+                || (d.UsbId.Length > 0 && b.Active.Devices.Keys.Any(k => k.Equals(d.UsbId, StringComparison.OrdinalIgnoreCase)))
+                || b.Active.Bindings.Any(x => !x.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && ReferenceEquals(b.FindDevice(snap, x), d));
+            if (inSet) allowed.Add(d.Id);
+        }
+        if (allowed.Count == 0) { done(new CaptureResult(null, "No controller of this device set is connected.")); return; }
+        lock (_captureLock) _capture = new BindingCapture(axis, allowed, done);
+    }
+
+    public static void CancelCapture()
+    {
+        BindingCapture? c;
+        lock (_captureLock) { c = _capture; _capture = null; }
+        c?.Cancel("Cancelled.");
+    }
+
+    /// <summary>
+    /// Set (binding != null) or clear one of an action's two controller slots in the active device
+    /// set: slot 0/1 = the action's first/second binding in file order. Replacing keeps the old
+    /// binding's tuning (deadzone, expo, scale, range) and takes device, input and invert from the
+    /// new one. Saved through the versioned path. Returns an error, or null when saved.
+    /// </summary>
+    public static string? SetSlot(string action, int slot, Binding? binding)
+    {
+        lock (_configLock)
+        {
+            var b = Bindings;
+            if (b.Active == null) return "No device set is active.";
+            string file = $"devicesets/{b.ActiveId}.json";
+            if (WriteBlocked(file) is string bad) return bad;
+            b = Bindings;
+            if (b.Active == null) return "No device set is active.";
+            var s = b.Active.Clone();
+            var mine = s.Bindings.Where(x => x.Action.Equals(action, StringComparison.OrdinalIgnoreCase)).ToList();
+            string what;
+            if (binding == null)
+            {
+                if (slot >= mine.Count) return null;   // already empty
+                s.Bindings.Remove(mine[slot]);
+                what = $"cleared {action} slot {slot + 1}";
+            }
+            else if (slot < mine.Count)
+            {
+                var old = mine[slot];
+                // Keep deadzone / expo only from a plain axis binding. A button-style slot (Scale -1
+                // for "button = negative", Unit range, no deadzone) would make a newly captured axis
+                // fly the wrong way or without a deadzone, so those go back to the defaults.
+                bool plainAxis = old.Scale > 0 && old.Range.Equals("Full", StringComparison.OrdinalIgnoreCase) && old.Deadzone > 0;
+                if (!plainAxis) { var d = new Binding(); old.Scale = d.Scale; old.Range = d.Range; old.Deadzone = d.Deadzone; old.Expo = d.Expo; }
+                old.Device = binding.Device; old.DeviceIndex = binding.DeviceIndex; old.DeviceGuid = null;
+                old.Input = binding.Input; old.Invert = binding.Invert;
+                what = $"{action} slot {slot + 1} = {binding.Device} {binding.Input}";
+            }
+            else
+            {
+                binding.Action = action;
+                // A slot past the end becomes the next binding (slot 2 of an action with none = slot 1).
+                int at = mine.Count > 0 ? s.Bindings.IndexOf(mine[^1]) + 1 : s.Bindings.Count;
+                s.Bindings.Insert(at, binding);
+                what = $"{action} slot {mine.Count + 1} = {binding.Device} {binding.Input}";
+            }
+            if (ConfigStore.WriteDeviceSet(b.ActiveId, s, what) is string err) return err;
+            Reload($"Binding saved ({what})");
+            return null;
+        }
+    }
+
     private static void OnPolled(InputSnapshot snap)
     {
+        BindingCapture? capture;
+        lock (_captureLock) capture = _capture;
+        if (capture != null)
+        {
+            capture.Poll(snap);
+            if (capture.Finished) lock (_captureLock) { if (ReferenceEquals(_capture, capture)) _capture = null; }
+        }
         if (++_reloadCounter >= 250) // ~1 s
         {
             _reloadCounter = 0;

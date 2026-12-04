@@ -24,6 +24,20 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
   - First test (passed 2026-12-03, see Done): (1) a key opens our screen: flight and mouse look stop, cursor
     shows, Escape closes; (2) game controls by category with search, current keys and our two
     slots, read-only; (3) a stick button fires a game action with no hook of its own (lights).
+  - [ ] Editable, first cut built 2026-12-04; verified same day (bind, cancel, timeout, clear, axis
+        row with invert, history entries). Plugin rows now have readable names (ActionLabels:
+        "Forward / Backward axis"...). Held-button test: a button held when listening starts is
+        ignored, another fresh press is captured (as designed). Idea: chords (held modifier +
+        button) if wanted. History labels come out lower-case ("forward slot 2 vid 3344..."):
+        cosmetic. Details: click a slot -> listens (Input\BindingCapture,
+        input thread) for a fresh button press, or an axis move on axis rows (direction -> Invert),
+        on devices of the active set; Controls.SetSlot saves versioned and reloads; right-click
+        clears; warns when the input is used by another action. Next: deadzone / expo / invert
+        on axis rows, a button bound to an axis action (direction / scale), pause-menu button.
+        Known limits (reviewer, 2026-12-04): only devices the set already uses can be captured
+        (adding a new stick/pedal to a set needs a way in); axis rows take axes only; button rows
+        take buttons/hats only (not XInput triggers); a third+ binding shows as "(+n)" and can't
+        be edited here; Controller 2 on an empty action lands in Controller 1.
 - [ ] **Interactive binding UI** (now: the page above). Map any mappable control (every
       plugin action and every game control that can take a key) to a stick without knowing button
       numbers:

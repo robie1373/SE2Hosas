@@ -27,7 +27,9 @@ Developed on a Virpil WarBRD-D HOSAS; the 8BitDo pad is secondary.
   and menu hide; replaced (user's ask) by a 3D axis gizmo (VelocityGizmo, custom Render), verified
   2026-12-04, low-speed zoom verified. Altitude hold sank; integral-term workaround verified, root
   cause open (TODO Bugs). "Terminal won't open" was the player stuck in spectator mode, not us:
-  the game log's "Interactor Comp: ...Spectator_ClientComposite" is the tell. Then the real editable
+  the game log's "Interactor Comp: ...Spectator_ClientComposite" is the tell.
+- Committed and pushed (e7c22ee). Now: editable settings page first cut (click slot, press button,
+  versioned save; Input\BindingCapture.cs, Controls.SetSlot), uncommitted, testing. Then the real editable
   settings page (listen for input, save versioned, axis rows, pause-menu button).
 
 Design, as decided with the user:

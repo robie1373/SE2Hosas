@@ -11,7 +11,12 @@ Builds clean against SE2 4.0.0.3169 (Steam). Loads with 7 features ON (seat, fli
 look, camera-mode button, Game:<action> buttons, menu pause, in-game settings page test).
 Developed on a Virpil WarBRD-D HOSAS; the 8BitDo pad is secondary.
 
-**Right now (2026-12-03, end of session):**
+**Right now (2026-12-04):** settings page axis rows reworked (two axis-only slots + "+/-" button
+pair, shaping only on axis slots, "No centre (lever)"), fire/tool and hidden game actions listed
+under "Other". Built, reviewed (0 high/medium), launched for the user to test; not committed yet.
+Next: in-game device-set manager (TODO).
+
+**Earlier (2026-12-03, end of session):**
 - All work committed (history list limited to files in play, in-game settings page test,
   Game:<action> bindings, menu pause).
 - Menu pause verified: postfix on GameInputProcessorComponent.ProcessContextChanges; blocked =
@@ -28,8 +33,8 @@ Developed on a Virpil WarBRD-D HOSAS; the 8BitDo pad is secondary.
   2026-12-04, low-speed zoom verified. Altitude hold sank; integral-term workaround verified, root
   cause open (TODO Bugs). "Terminal won't open" was the player stuck in spectator mode, not us:
   the game log's "Interactor Comp: ...Spectator_ClientComposite" is the tell.
-- Committed and pushed (e7c22ee). Now: editable settings page first cut (click slot, press button,
-  versioned save; Input\BindingCapture.cs, Controls.SetSlot), uncommitted, testing. Then the real editable
+- Committed and pushed: HUD (e7c22ee), editable settings page first cut (96fea2e, verified).
+  Now: axis-row editing (invert / lever / deadzone / expo + live bar, SlotTuner), uncommitted, testing. Then the real editable
   settings page (listen for input, save versioned, axis rows, pause-menu button).
 
 Design, as decided with the user:

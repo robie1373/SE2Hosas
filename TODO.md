@@ -29,7 +29,24 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
         "Forward / Backward axis"...). Held-button test: a button held when listening starts is
         ignored, another fresh press is captured (as designed). Idea: chords (held modifier +
         button) if wanted. History labels come out lower-case ("forward slot 2 vid 3344..."):
-        cosmetic. Details: click a slot -> listens (Input\BindingCapture,
+        cosmetic. Axis-row editing built 2026-12-04, testing: per-slot Invert / Lever (Range Unit)
+        / Deadzone / Expo with a live raw-vs-shaped bar, debounced versioned save
+        (Controls.SetSlotTuning). Then (user feedback): axis rows split into two axis-only slots
+        plus a "+ / -" button pair (SlotKind Axis / ButtonPlus / ButtonMinus, classified by input
+        name), shaping only on axis slots, Lever renamed "No centre (lever)". Game actions with no
+        defined category (ShootPrimary = fire, ToolPrimaryAction = drills etc., left mouse) now
+        listed under "Other", with the game's hidden-category actions that have a key (keyless ones
+        can't be pressed; logged once). InteractPrimary is F (use / exit seat), not fire.
+        Verified 2026-12-04: button pair, shaping only on axis slots, ToolPrimaryAction = ship
+        fire / drill per toolbar selection, ToolSecondaryAction = right-click mode (drill terrain
+        clearing) per the user; ShootPrimary = on-foot shooting, nothing in a ship.
+      - [ ] Sort the "Other" group: the user found it a mix of useful and weird actions. Decide
+        which to show, give them readable names / groups, hide the debug-looking ones.
+        Review 3 lows left: hand-written Xbox pad bound by Windows name shows its buttons as axes;
+        a button with Scale 0 is invisible on the page; replacing a button drops a custom Scale.
+      - [ ] Target Grid (Game:...) didn't lock onto a non-ship grid: compare with the keyboard key;
+        probably the game's own rule.
+        Details: click a slot -> listens (Input\BindingCapture,
         input thread) for a fresh button press, or an axis move on axis rows (direction -> Invert),
         on devices of the active set; Controls.SetSlot saves versioned and reloads; right-click
         clears; warns when the input is used by another action. Next: deadzone / expo / invert
@@ -38,6 +55,13 @@ Grouped by theme, not priority. The README's Roadmap is the public version of th
         (adding a new stick/pedal to a set needs a way in); axis rows take axes only; button rows
         take buttons/hats only (not XInput triggers); a third+ binding shows as "(+n)" and can't
         be edited here; Controller 2 on an empty action lands in Controller 1.
+- [ ] **Device-set manager, in game** (user's request 2026-12-04): a section of our settings page
+      that (1) lists every controller detected right now (name, USB id, connected), (2) lists every
+      device set (active marked, unreadable ones flagged), (3) creates a new set (empty, or copied
+      from an existing one), (4) edits a set: name, which devices belong to it, friendly device
+      names, (5) activates a set. Also the way to add a new stick/pedal to a set (today's capture
+      only accepts devices the set already uses). All writes versioned. Probably a tab or a
+      second page next to the bindings list.
 - [ ] **Interactive binding UI** (now: the page above). Map any mappable control (every
       plugin action and every game control that can take a key) to a stick without knowing button
       numbers:

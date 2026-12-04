@@ -332,12 +332,12 @@ public static class Controls
     }
 
     /// <summary>
-    /// Set (binding != null) or clear one of an action's two controller slots in the active device
-    /// set: slot 0/1 = the action's first/second binding in file order. Replacing keeps the old
-    /// binding's tuning (deadzone, expo, scale, range) and takes device, input and invert from the
-    /// new one. Saved through the versioned path. Returns an error, or null when saved.
+    /// Set (binding != null) or clear one settings-page slot in the active device set: slot = index
+    /// among the action's bindings of that kind, in file order (SlotKind). An axis slot keeps a
+    /// plain axis binding's deadzone / expo; a button slot of an axis action is full +1 or -1 while
+    /// held. Saved through the versioned path. Returns an error, or null when saved.
     /// </summary>
-    public static string? SetSlot(string action, int slot, Binding? binding)
+    public static string? SetSlot(string action, SlotKind kind, int slot, Binding? binding)
     {
         lock (_configLock)
         {
@@ -348,34 +348,80 @@ public static class Controls
             b = Bindings;
             if (b.Active == null) return "No device set is active.";
             var s = b.Active.Clone();
-            var mine = s.Bindings.Where(x => x.Action.Equals(action, StringComparison.OrdinalIgnoreCase)).ToList();
+            var all = s.Bindings.Where(x => x.Action.Equals(action, StringComparison.OrdinalIgnoreCase)).ToList();
+            var mine = all.Where(x => SlotKinds.Matches(x, kind)).ToList();
+            string slotName = kind switch { SlotKind.ButtonPlus => "button +", SlotKind.ButtonMinus => "button -", _ => $"slot {slot + 1}" };
+            bool buttonSlot = kind is SlotKind.ButtonPlus or SlotKind.ButtonMinus;
+            void AsButton(Binding x)
+            {
+                x.Scale = kind == SlotKind.ButtonMinus ? -1f : 1f;
+                x.Invert = false; x.Deadzone = 0f; x.Expo = 0f; x.Range = "Full";
+            }
             string what;
             if (binding == null)
             {
                 if (slot >= mine.Count) return null;   // already empty
                 s.Bindings.Remove(mine[slot]);
-                what = $"cleared {action} slot {slot + 1}";
+                what = $"cleared {action} {slotName}";
             }
             else if (slot < mine.Count)
             {
                 var old = mine[slot];
-                // Keep deadzone / expo only from a plain axis binding. A button-style slot (Scale -1
-                // for "button = negative", Unit range, no deadzone) would make a newly captured axis
-                // fly the wrong way or without a deadzone, so those go back to the defaults.
-                bool plainAxis = old.Scale > 0 && old.Range.Equals("Full", StringComparison.OrdinalIgnoreCase) && old.Deadzone > 0;
-                if (!plainAxis) { var d = new Binding(); old.Scale = d.Scale; old.Range = d.Range; old.Deadzone = d.Deadzone; old.Expo = d.Expo; }
+                if (buttonSlot) AsButton(old);
+                else
+                {
+                    // Keep deadzone / expo only from a plain axis binding (a button-style one: Scale -1,
+                    // Unit range or no deadzone, would make the new input fly wrong); else defaults.
+                    bool plainAxis = old.Scale > 0 && old.Range.Equals("Full", StringComparison.OrdinalIgnoreCase) && old.Deadzone > 0;
+                    if (!plainAxis) { var d = new Binding(); old.Scale = d.Scale; old.Range = d.Range; old.Deadzone = d.Deadzone; old.Expo = d.Expo; }
+                    old.Invert = binding.Invert;
+                }
                 old.Device = binding.Device; old.DeviceIndex = binding.DeviceIndex; old.DeviceGuid = null;
-                old.Input = binding.Input; old.Invert = binding.Invert;
-                what = $"{action} slot {slot + 1} = {binding.Device} {binding.Input}";
+                old.Input = binding.Input;
+                what = $"{action} {slotName} = {binding.Device} {binding.Input}";
             }
             else
             {
                 binding.Action = action;
-                // A slot past the end becomes the next binding (slot 2 of an action with none = slot 1).
-                int at = mine.Count > 0 ? s.Bindings.IndexOf(mine[^1]) + 1 : s.Bindings.Count;
+                if (buttonSlot) AsButton(binding);
+                else if (kind == SlotKind.Any && SlotKinds.IsButton(binding)) binding.Deadzone = 0f;
+                // A slot past the end becomes the next binding of that kind, after the action's others.
+                int at = all.Count > 0 ? s.Bindings.IndexOf(all[^1]) + 1 : s.Bindings.Count;
                 s.Bindings.Insert(at, binding);
-                what = $"{action} slot {mine.Count + 1} = {binding.Device} {binding.Input}";
+                what = $"{action} {(buttonSlot ? slotName : $"slot {mine.Count + 1}")} = {binding.Device} {binding.Input}";
             }
+            if (ConfigStore.WriteDeviceSet(b.ActiveId, s, what) is string err) return err;
+            Reload($"Binding saved ({what})");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Change how one controller slot of an axis action shapes its input (invert, deadzone, expo,
+    /// lever range). Same slot meaning as SetSlot; versioned save; returns an error or null.
+    /// </summary>
+    public static string? SetSlotTuning(string action, int slot, Binding expected, bool invert, float deadzone, float expo, bool lever)
+    {
+        lock (_configLock)
+        {
+            var b = Bindings;
+            if (b.Active == null) return "No device set is active.";
+            if (WriteBlocked($"devicesets/{b.ActiveId}.json") is string bad) return bad;
+            b = Bindings;
+            if (b.Active == null) return "No device set is active.";
+            var s = b.Active.Clone();
+            var mine = s.Bindings.Where(x => x.Action.Equals(action, StringComparison.OrdinalIgnoreCase) && SlotKinds.Matches(x, SlotKind.Axis)).ToList();
+            if (slot >= mine.Count) return "That slot is empty.";
+            var x = mine[slot];
+            // The slot was rebound or shifted since the edit started: don't tune a different input.
+            if (!x.Device.Equals(expected.Device, StringComparison.OrdinalIgnoreCase) || x.DeviceIndex != expected.DeviceIndex
+                || !x.Input.Equals(expected.Input, StringComparison.OrdinalIgnoreCase))
+                return "the slot changed before the tuning was saved; adjust it again.";
+            x.Invert = invert;
+            x.Deadzone = MathF.Round(Math.Clamp(deadzone, 0f, 0.9f), 3);
+            x.Expo = MathF.Round(Math.Clamp(expo, 0f, 1f), 3);
+            x.Range = lever ? "Unit" : "Full";
+            string what = $"tuned {action} slot {slot + 1}: deadzone {x.Deadzone:0.00}, expo {x.Expo:0.00}{(invert ? ", inverted" : "")}{(lever ? ", lever" : "")}";
             if (ConfigStore.WriteDeviceSet(b.ActiveId, s, what) is string err) return err;
             Reload($"Binding saved ({what})");
             return null;

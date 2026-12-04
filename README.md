@@ -262,8 +262,24 @@ bindings, plus a search box. While it's open the ship ignores the sticks; Escape
   and takes effect immediately. Replacing a slot keeps its deadzone, expo, scale and range. A slot
   past the end becomes the action's next binding. If the input is already used by another action,
   the page says so (it still saves; both actions fire).
-- Not yet: editing deadzone / expo / invert on the page, binding a button to an axis action, and
-  a button in the pause menu. Keyboard and mouse keys stay on the game's own Settings > Controls page.
+- **Axis rows** (Forward / Backward axis ... Roll axis) have two axis slots (Controller 1 and 2,
+  axes only) and a button pair below them: "+ forward" and "- backward" (and so on per axis).
+  A button there drives the axis full that way while held, e.g. a hat for strafing.
+- **Shaping on the axis slots:** Invert, No centre (lever) (for a throttle lever or slider without
+  a centre detent: all the way back = 0, all the way forward = full; unticked, the centre is 0
+  and back is full reverse), Deadzone (0 to 0.5) and Expo (0 = linear, 1 = fully cubic, softer
+  centre), plus a live bar: the grey marker is the raw input, the amber fill what the ship gets.
+  Edits show on the bar at once and are saved (versioned) 0.8 s after you stop changing them.
+  Button slots have no shaping.
+- **Fire and tools:** in a ship, `ToolPrimaryAction` fires the guns or runs the drill (whichever
+  the toolbar has selected), and `ToolSecondaryAction` is the right-click mode (the drill's
+  terrain-clearing mode); `ShootPrimary` is shooting on foot and does nothing in a ship. None of
+  these is on the game's own Controls page; they're listed under "Other (not on the game's Controls
+  page)" at the bottom and can be bound to a trigger like anything else.
+  That group also has the game's hidden actions. Actions with no key at all can't be pressed (the
+  game presses an action through its key), so they're left out; the plugin log names them.
+- Not yet: a button in the pause menu. Keyboard and mouse keys stay on the game's own Settings >
+  Controls page.
 
 ## Binding a HOSAS, HOTAS or other stick
 

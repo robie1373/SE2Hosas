@@ -22,6 +22,38 @@ public static class ButtonAction
     public const string OpenControllerSettingsDefaultKey = "Numpad8";
 }
 
+/// <summary>
+/// Which of an action's bindings a settings-page slot means. Button actions: Any (file order).
+/// Axis actions: Axis = bindings on a real axis; ButtonPlus / ButtonMinus = buttons that push the
+/// axis full positive / full negative while held (Scale +1 / -1).
+/// </summary>
+public enum SlotKind { Any, Axis, ButtonPlus, ButtonMinus }
+
+public static class SlotKinds
+{
+    private static readonly string[] XInputButtons = { "A", "B", "X", "Y", "LB", "RB", "Back", "Start", "LS", "RS", "DUp", "DDown", "DLeft", "DRight" };
+
+    /// <summary>True for a button, hat direction or key (XInput's X / Y are buttons, DirectInput's are axes).</summary>
+    public static bool IsButton(Binding b)
+    {
+        if (b.Device.Equals("XInput", StringComparison.OrdinalIgnoreCase))
+            return XInputButtons.Contains(b.Input, StringComparer.OrdinalIgnoreCase);
+        if (b.Device.Equals("Keyboard", StringComparison.OrdinalIgnoreCase)) return true;
+        return b.Input.StartsWith("Button", StringComparison.OrdinalIgnoreCase) || b.Input.StartsWith("Hat", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Output sign of a button binding while held.</summary>
+    public static float Sign(Binding b) => b.Scale * (b.Invert ? -1f : 1f);
+
+    public static bool Matches(Binding b, SlotKind kind) => kind switch
+    {
+        SlotKind.Axis => !IsButton(b),
+        SlotKind.ButtonPlus => IsButton(b) && Sign(b) > 0,
+        SlotKind.ButtonMinus => IsButton(b) && Sign(b) < 0,
+        _ => true,
+    };
+}
+
 /// <summary>Display names for the plugin's own actions (settings page); the id stays what the files use.</summary>
 public static class ActionLabels
 {
@@ -77,6 +109,8 @@ public sealed class Binding
     public float Scale { get; set; } = 1f;
     /// <summary>"Full" (default) or "Unit": remap -1..1 to 0..1, for throttle levers and sliders.</summary>
     public string Range { get; set; } = "Full";
+
+    public Binding Copy() => (Binding)MemberwiseClone();
 }
 
 /// <summary>Action values for one moment, merged from the active device set and the keyboard bindings.</summary>
@@ -261,6 +295,9 @@ public sealed class BindingConfig
     /// <summary>Bindings of the active device set (not the keyboard) for one action, in file order.</summary>
     public IEnumerable<Binding> SetBindingsFor(string action) =>
         (Active?.Bindings ?? new()).Where(b => b.Action.Equals(action, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The bindings one kind of settings-page slot covers, in file order.</summary>
+    public IEnumerable<Binding> SetBindingsFor(string action, SlotKind kind) => SetBindingsFor(action).Where(b => SlotKinds.Matches(b, kind));
 
     /// <summary>"Right VPC WarBRD-D Button30": the device's friendly name (if it has one) and the input.</summary>
     public string Describe(Binding b) => $"{(b.Device.StartsWith("VID_", StringComparison.OrdinalIgnoreCase) ? FriendlyName(b.Device) ?? b.Device : b.Device)} {b.Input}";
